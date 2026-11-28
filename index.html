@@ -103,6 +103,27 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
 .L.now{color:var(--ink)}.L.soon{color:var(--dim)}.L.past{color:#2b2f35}
 .L.lab{font-size:calc(var(--fs)*.36);color:var(--tally);font-weight:700;padding-top:.8em;letter-spacing:.02em}
 .L .w.sung{color:var(--hl,var(--tally))}
+.L .w{transition:color .18s}
+/* Look: Scroll (classic) / Fade / Focus. --a = how many lines away from the line on show (0-4), set by tick() */
+.L{transition:color .25s,opacity .55s ease,transform .55s cubic-bezier(.2,.7,.2,1),filter .55s ease;transform-origin:left center}
+#stage[data-al=center] .L{transform-origin:center}#stage[data-al=right] .L{transform-origin:right center}
+#stage.mo-focus #rail{transition-duration:.6s}
+#stage.mo-focus .L{color:var(--ink);opacity:calc(1 - var(--a,0) * .22);transform:scale(calc(1 - var(--a,0) * .06));filter:blur(calc(var(--a,0) * .55px))}
+#stage.mo-focus .L.past{opacity:calc(.5 - var(--a,0) * .12)}
+#stage.mo-focus .L.lab{color:var(--tally)}
+#stage.mo-focus .L.now{opacity:1;transform:none;filter:none}
+#stage.mo-fade .L{opacity:0;transform:translateY(.2em)}
+#stage.mo-fade .L.soon{opacity:calc(1.05 - var(--r,1) * .33);transform:none}
+#stage.mo-fade .L.lab{opacity:calc(.9 - var(--a,0) * .4);transform:none}
+#stage.mo-fade .L.past{opacity:0;transform:translateY(-.3em);filter:blur(4px)}
+#stage.mo-fade .L.now{opacity:1;transform:none;filter:none}
+#stage.mo-fade .L.now.enter{animation:lpIn .6s cubic-bezier(.2,.7,.2,1)}
+@keyframes lpIn{from{opacity:0;transform:translateY(.4em);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+/* smooth fill: the colour sweeps across each word (--p = 0..1, set by tick()) */
+#stage.fill .L.now .w{color:transparent;-webkit-background-clip:text;background-clip:text;
+  background-image:linear-gradient(90deg,var(--hl) 0,var(--hl) calc(var(--p,0) * 100%),var(--ink) calc(var(--p,0) * 100%))}
+#stage.caps .L{text-transform:uppercase;letter-spacing:.01em}
+@media (prefers-reduced-motion:reduce){.L{transition:none!important;filter:none!important}#stage.mo-fade .L.now.enter{animation:none}}
 #stage.hl-none .L .w.sung{color:inherit}
 #stage.hl-ul .L .w.sung{color:inherit;text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.14em;text-decoration-color:var(--hl,var(--tally))}
 #stage.hl-ul.hl-none .L .w.sung{text-decoration-color:currentColor}
@@ -281,6 +302,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <div class="grp"><span>Early</span><input type="range" id="lead" min="0" max="1.5" step="0.1" value="0.4"><span id="leadV">0.4s</span></div>
       <div class="grp"><span>Run-up</span><input type="range" id="pre" min="0" max="6" step="0.5" value="2"><span id="preV">2s</span></div>
       <div class="grp" role="group" aria-label="Line position"><span>Align</span><button class="al" data-al="left" aria-label="Lyrics on the left">Left</button><button class="al" data-al="center" aria-label="Lyrics centred">Center</button><button class="al" data-al="right" aria-label="Lyrics on the right">Right</button></div>
+      <div class="grp" role="group" aria-label="Look"><span>Look</span><button class="mo" data-mo="scroll">Scroll</button><button class="mo" data-mo="fade">Fade</button><button class="mo" data-mo="focus">Focus</button><button id="capsB" aria-pressed="false">Caps</button></div>
       <div class="grp" role="group" aria-label="Highlight"><span>Highlight</span>
         <button class="sw" data-hl="#ff4d3d" style="background:#ff4d3d" aria-label="Red"></button>
         <button class="sw" data-hl="#ffd23f" style="background:#ffd23f" aria-label="Yellow"></button>
@@ -290,6 +312,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
         <input type="color" class="sw" id="hlPick" value="#ffffff" aria-label="Pick any colour">
         <button class="sw none" data-hl="none" aria-label="No colour">No colour</button>
         <button id="ulB" aria-pressed="false">Underline</button>
+        <button id="fillB" aria-pressed="false">Smooth fill</button>
       </div>
       <button id="mir">Mirror</button>
     </div>
@@ -360,7 +383,8 @@ const SAMPLE = `[ti:Neon Road (sample)]
 let songs = [], song = null, url = null;
 const au = $('au');
 const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false), align: store.get('align', 'left'),
-            hl: store.get('hl', '#ff4d3d'), ul: store.get('ul', false) };
+            hl: store.get('hl', '#ff4d3d'), ul: store.get('ul', false),
+            motion: store.get('motion', 'focus'), fill: store.get('fill', true), caps: store.get('caps', false) };
 
 /* a clock that is the audio when there is audio, and its own timer when there isn't */
 const clock = {
@@ -653,12 +677,16 @@ function tick(force) {
     const moved = String(last).split(':')[0] !== String(cur) || force;
     last = key;
     let soon = 0;
+    const base = cur >= 0 ? cur : 0;
     for (let i = 0; i < els.length; i++) {
       const e = els[i], lab = song.lines[i].lab, lit = i === cur || i === sing;
+      const wasLit = e.classList.contains('now');
       e.classList.toggle('now', lit); e.classList.toggle('past', !lit && i < cur && !lab);
-      const isSoon = i > cur && !lab && soon < 2; if (isSoon) soon++; e.classList.toggle('soon', isSoon);
-      if (!lit) e.querySelectorAll('.w.sung').forEach(w => w.classList.remove('sung'));
+      const isSoon = i > cur && !lab && soon < 2; if (isSoon) { soon++; e.style.setProperty('--r', soon); } e.classList.toggle('soon', isSoon);
+      e.style.setProperty('--a', lit ? 0 : Math.min(4, Math.abs(i - base)));
+      if (!lit && wasLit) e.querySelectorAll('.w').forEach(w => { w.classList.remove('sung'); w.style.removeProperty('--p'); });
     }
+    if (moved && cur >= 0 && S.motion === 'fade') { const e = els[cur]; e.classList.remove('enter'); void e.offsetWidth; e.classList.add('enter'); }
     if (!moved) { /* only the sung line caught up: no need to scroll */ }
     else {
     // keep the live line at 34% of the screen (the first label sits above it when there is one)
@@ -666,10 +694,19 @@ function tick(force) {
     if (target) { const y = window.innerHeight * 0.34 - target.offsetTop; $('rail').style.transform = `translateY(${y}px)`; }
     }
   }
+  const smooth = fillOn();
   for (const i of new Set([cur, sing])) {
     if (i < 0) continue;
     const ws = wordTimes(i), spans = els[i].querySelectorAll('.w');
-    spans.forEach((s, k) => s.classList.toggle('sung', ws[k] <= t));
+    const end = Math.min(lineEnd(i), ws[ws.length - 1] + 0.6);
+    spans.forEach((s, k) => {
+      s.classList.toggle('sung', ws[k] <= t);
+      if (smooth) {                                                   // sweep across the word over its length
+        const len = Math.max(0.12, Math.min(1.2, (k + 1 < ws.length ? ws[k + 1] : end) - ws[k]));
+        const p = Math.max(0, Math.min(1, (t - ws[k]) / len));
+        if (s._p !== p) { s._p = p; s.style.setProperty('--p', p.toFixed(3)); }
+      }
+    });
   }
   // instrumental gap: count down to the next line
   const nx = song.lines.find(l => !l.lab && l.t != null && l.t > t + S.lead);
@@ -724,7 +761,24 @@ function setHl(c, ul) {
   document.querySelectorAll('.sw[data-hl]').forEach(b => { const on = b.dataset.hl.toLowerCase() === S.hl.toLowerCase(); matched ||= on; b.classList.toggle('on', on); });
   $('hlPick').classList.toggle('on', !matched); if (!matched && S.hl !== 'none') $('hlPick').value = S.hl;
   $('ulB').classList.toggle('on', S.ul); $('ulB').setAttribute('aria-pressed', String(S.ul));
+  setLook();
 }
+/* Look (Scroll / Fade / Focus), Caps, Smooth fill - remembered per device */
+const fillOn = () => S.fill && S.hl !== 'none' && !S.ul;
+function setLook(k, v) {
+  if (k) { S[k] = v; store.set(k, v); }
+  const st = $('stage');
+  ['scroll', 'fade', 'focus'].forEach(m => st.classList.toggle('mo-' + m, S.motion === m));
+  st.classList.toggle('caps', S.caps); st.classList.toggle('fill', fillOn());
+  document.querySelectorAll('.mo').forEach(b => { const on = b.dataset.mo === S.motion; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  $('capsB').classList.toggle('on', S.caps); $('capsB').setAttribute('aria-pressed', String(S.caps));
+  $('fillB').classList.toggle('on', S.fill); $('fillB').setAttribute('aria-pressed', String(S.fill));
+  $('fillB').disabled = S.hl === 'none' || S.ul;                 // the sweep needs a colour, and Underline has its own look
+  if (typeof song !== 'undefined' && song) { last = -2; requestAnimationFrame(() => tick(true)); }
+}
+document.querySelectorAll('.mo').forEach(b => b.onclick = () => setLook('motion', b.dataset.mo));
+$('capsB').onclick = () => setLook('caps', !S.caps);
+$('fillB').onclick = () => setLook('fill', !S.fill);
 document.querySelectorAll('.sw[data-hl]').forEach(b => b.onclick = () => setHl(b.dataset.hl));
 $('hlPick').oninput = e => setHl(e.target.value);
 $('ulB').onclick = () => setHl(undefined, !S.ul);
