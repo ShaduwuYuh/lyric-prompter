@@ -36,7 +36,23 @@ button.on{border-color:var(--tally);color:var(--tally)}
 .lg-ksg{justify-self:start;width:clamp(84px,17vw,146px)}
 .lg-eye{justify-self:center;height:clamp(64px,11vw,96px)!important;width:auto}
 .lg-lp{justify-self:end;height:clamp(40px,7vw,62px)!important;width:auto}
-#perform{font-weight:700;border-color:#4a5059}
+#perform{font-weight:700;color:var(--tally)}
+/* Soft depth (Neumorphism, as in Aurora): controls are made of the surface - raised (light upper-left, dark lower-right),
+   sunk in when pressed or on; fields are sunk in. Main red buttons keep their fill and take the depth as a drop shadow. */
+:root{--softHi:rgba(255,255,255,.06);--softLo:rgba(0,0,0,.55);
+  --softUp:-2px -2px 5px var(--softHi),3px 3px 8px var(--softLo);--softIn:inset -2px -2px 5px var(--softHi),inset 2px 2px 6px var(--softLo)}
+button{border-color:transparent!important;background:#15171b;box-shadow:var(--softUp);transition:box-shadow .15s,color .15s,background .15s}
+button:hover{background:#181b20}
+button:active,button.on,button[aria-pressed=true],.lib button.cur{box-shadow:var(--softIn)}
+.lib button.cur{color:#fff;background:#121418}
+button.go{box-shadow:none;filter:drop-shadow(-1px -1px 2px var(--softHi)) drop-shadow(3px 3px 5px var(--softLo))}
+button.go:active{filter:none;transform:translateY(1px)}
+button:disabled{box-shadow:none}
+.sw{box-shadow:var(--softUp)}.sw.on{box-shadow:var(--softIn),0 0 0 2px var(--ink)}
+input[type=text],input[type=password],textarea,.lt:focus{border-color:transparent!important;box-shadow:var(--softIn)}
+.lt{box-shadow:none}.lt:hover{box-shadow:var(--softIn)}
+label.file{border:0!important;box-shadow:var(--softUp)}
+#dockTog,#exitB{box-shadow:var(--softUp)}
 /* soft gradient + the faint burst logo, fixed in the middle of the screen while the page scrolls */
 #bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(120% 80% at 50% 0%,#1a1d24 0%,rgba(26,29,36,0) 60%),
@@ -256,7 +272,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <p class="note">You can close this window: the lyrics land in the song when they're done.</p>
     </div>
     <div class="row" style="margin-top:16px;justify-content:flex-end">
-      <button id="addEmpty">Start empty</button>
+      <button id="addEmpty" hidden>Start empty</button>
       <button id="addCancel">Cancel</button>
       <button class="go" id="addGo" hidden>Add and generate lyrics</button>
     </div>
@@ -479,13 +495,16 @@ function useSong(s) {
 function touch() { if (!song) return; song.lines.forEach(fixLabel); changed(song); renderSong(); buildRail(); }
 function fixLabel(l, i, arr) { if (!l.lab) return; const nx = arr.slice(i + 1).find(x => !x.lab && x.t != null); l.t = nx ? Math.max(0, nx.t - 0.05) : null; }
 function newSong(name, lines) { const s = { id: 's' + Date.now().toString(36), name, lines, audio: null, audioName: '' }; songs.push(s); changed(s); useSong(s); return s; }
+/* the sample song: shown only when the library is empty, never synced */
+function addSample() { const p = parseLrc(SAMPLE); const s = { id: 's' + Date.now().toString(36), name: p.title, lines: p.lines, audio: null, audioName: '', sample: true };
+  songs.push(s); saveSong(s); useSong(s); }
 
 $('lib').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) useSong(songs.find(s => s.id === b.dataset.id)); };
 let delArm = 0;
 $('delSong').onclick = () => { if (!song) return;
   if (Date.now() - delArm > 3000) { delArm = Date.now(); $('delSong').textContent = 'Tap again to remove'; setTimeout(() => $('delSong').textContent = 'Remove this song', 3000); return; }
   delArm = 0; $('delSong').textContent = 'Remove this song';
-  Sync.forget(song); dropSong(song.id); songs = songs.filter(s => s !== song); song = null; songs.length ? useSong(songs[0]) : newSong('New song', []); };
+  Sync.forget(song); dropSong(song.id); songs = songs.filter(s => s !== song); song = null; songs.length ? useSong(songs[0]) : addSample(); };
 $('name').oninput = e => { song.name = e.target.value; changed(song); renderLib(); };
 /* ---------- Add song: one file in; the PC makes the lyrics when it's there ---------- */
 let pcAI = false, pcBase = null;        // the PC's lyric-maker: '' when it serves this page, its address when found, else null
@@ -495,7 +514,7 @@ let picked = null, sheetSong = null;
 function openSheet() {
   picked = null; sheetSong = null; $('addIn').value = ''; $('addLyr').value = '';
   $('pickStep').hidden = false; $('audioStep').hidden = true; $('workStep').hidden = true;
-  $('addGo').hidden = true; $('addEmpty').hidden = false; $('addCancel').textContent = 'Cancel';
+  $('addGo').hidden = true; $('addEmpty').hidden = true; $('addCancel').textContent = 'Cancel';
   $('sheet').hidden = false;
 }
 const closeSheet = () => { $('sheet').hidden = true; };
@@ -1052,7 +1071,10 @@ setHl();
 applyFs();
 (async () => {
   db = await idb(); songs = await loadAll();
-  if (!songs.length) { const p = parseLrc(SAMPLE); const sm = newSong(p.title, p.lines); sm.sample = true; saveSong(sm); Sync.start(); return; }
+  const isBlank = s => !s.audio && !(s.lines || []).some(l => (l.text || '').trim()) && /^new song$/i.test((s.name || '').trim());
+  for (const s of songs.filter(isBlank)) { dropSong(s.id); if (s.sync) { try { const g = JSON.parse(localStorage.getItem('lp.gone') || '[]'); g.push(s.id); localStorage.setItem('lp.gone', JSON.stringify(g)); } catch {} } }   // empty 'New song' entries from older versions
+  songs = songs.filter(s => !isBlank(s));
+  if (!songs.length) { addSample(); Sync.start(); return; }
   songs.forEach(s => mem.set(s.id, s));
   useSong(songs.find(s => s.id === store.get('last')) || songs[0]);
   Sync.start();
