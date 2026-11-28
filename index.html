@@ -126,24 +126,25 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
 /* Focus: every line white; the lines around the sung one only soften with distance (no size change, so nothing jumps).
    Lines get their own GPU layer and move on the same clock as the column, so the change of line glides. */
 #stage.mo-focus #rail{transition:transform .5s cubic-bezier(.25,.8,.25,1)}
-#stage.mo-focus .L{color:var(--ink);transform:none;opacity:calc(1 - var(--a,0) * .1);filter:blur(calc(var(--a,0) * .7px));
+#stage.mo-focus .L{color:var(--ink);transform:none;opacity:calc(1 - var(--a,0) * .1);filter:blur(calc(var(--a,0) * 1.1px));
   will-change:opacity,filter;transition:color .25s,opacity .5s cubic-bezier(.25,.8,.25,1),filter .5s cubic-bezier(.25,.8,.25,1)}
 #stage.mo-focus .L.lab{color:var(--tally)}
 #stage.mo-focus .L.now{opacity:1;filter:none}
-#stage.mo-fade .L{opacity:0;transform:translateY(.2em)}
-#stage.mo-fade .L.soon{opacity:calc(1.05 - var(--r,1) * .33);transform:none}
-#stage.mo-fade .L.lab{opacity:calc(.9 - var(--a,0) * .4);transform:none}
-#stage.mo-fade .L.past{opacity:0;transform:translateY(-.3em);filter:blur(4px)}
-#stage.mo-fade .L.now{opacity:1;transform:none;filter:none}
-#stage.mo-fade .L.now.enter{animation:lpIn .6s cubic-bezier(.2,.7,.2,1)}
-@keyframes lpIn{from{opacity:0;transform:translateY(.4em);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+/* Fade: one slow glide of the column; lines only cross-fade (no slide, no restart of the coming line) so the eye can rest */
+#stage.mo-fade #rail{transition:transform .8s cubic-bezier(.45,0,.2,1)}
+#stage.mo-fade .L{opacity:0;transform:none;will-change:opacity,filter;
+  transition:color .4s,opacity .8s cubic-bezier(.45,0,.2,1),filter .8s cubic-bezier(.45,0,.2,1)}
+#stage.mo-fade .L.soon{opacity:calc(1.05 - var(--r,1) * .33)}
+#stage.mo-fade .L.lab{opacity:calc(.9 - var(--a,0) * .4)}
+#stage.mo-fade .L.past{opacity:0;filter:blur(3px)}
+#stage.mo-fade .L.now{opacity:1;filter:none}
 /* smooth fill: the colour sweeps across each word (--p = 0..1, set by tick()) */
 /* the letters are hidden with text-fill (not colour) and the colour is held at the highlight, so when the line is done the word
    starts from the highlight and fades to white - no blink */
 #stage.fill .L.now .w{color:var(--hl);-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text;
   background-image:linear-gradient(90deg,var(--hl) 0,var(--hl) calc(var(--p,0) * 100%),var(--ink) calc(var(--p,0) * 100%))}
 #stage.caps .L{text-transform:uppercase;letter-spacing:.01em}
-@media (prefers-reduced-motion:reduce){.L{transition:none!important;filter:none!important}#stage.mo-fade .L.now.enter{animation:none}}
+@media (prefers-reduced-motion:reduce){.L{transition:none!important;filter:none!important}}
 #stage.hl-none .L .w.sung{color:inherit}
 #stage.hl-ul .L .w.sung{color:inherit;text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.14em;text-decoration-color:var(--hl,var(--tally))}
 #stage.hl-ul.hl-none .L .w.sung{text-decoration-color:currentColor}
@@ -902,7 +903,6 @@ function tick(force) {
       e.style.setProperty('--a', lit ? 0 : Math.min(4, Math.abs(i - base)));
       if (!lit && wasLit) e.querySelectorAll('.w').forEach(w => { w.classList.remove('sung'); w.style.removeProperty('--p'); });
     }
-    if (moved && cur >= 0 && S.motion === 'fade') { const e = els[cur]; e.classList.remove('enter'); void e.offsetWidth; e.classList.add('enter'); }
     if (!moved) { /* only the sung line caught up: no need to scroll */ }
     else {
     // keep the live line at 34% of the screen (the first label sits above it when there is one)
@@ -1089,7 +1089,7 @@ const Ges = (() => {
   };
   const HINT = 'Palm: play / pause · Fist: back 5s · Two fingers: restart line';
   const v = $('gesCam');
-  let rec = null, loading = null, stream = null, timer = 0, run = false, cur = '', since = 0, fired = '', noneSince = 0, hintT = 0;
+  let rec = null, loading = null, stream = null, timer = 0, run = false, cur = '', since = 0, fired = '', noneSince = 0, hintT = 0, lastSeen = 0;
   const tag = t => { $('gesTag').textContent = t; };
   function load() {
     return loading ||= (async () => {
@@ -1108,6 +1108,7 @@ const Ges = (() => {
     if (!run || !rec || v.readyState < 2) return;
     const now = performance.now(); let g = '';
     try { const c = rec.recognizeForVideo(v, now).gestures[0]?.[0]; if (c && c.score >= MIN && ACT[c.categoryName]) g = c.categoryName; } catch {}
+    if (g) lastSeen = now; else if (cur && now - lastSeen < 250) g = cur;   // forgive a missed frame or two mid-hold
     if (g !== cur) { cur = g; since = now; }
     if (!g) { noneSince ||= now; if (now - noneSince >= REARM) fired = ''; } else noneSince = 0;
     const armed = g && g !== fired;
