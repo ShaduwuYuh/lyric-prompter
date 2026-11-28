@@ -180,6 +180,7 @@ input[type=color].sw::-webkit-color-swatch-wrapper{padding:0}input[type=color].s
 #exitB{position:absolute;left:max(14px,var(--sal));top:calc(14px + var(--sat));z-index:3;min-height:44px;padding:0 16px 0 12px;border-radius:22px;
   display:flex;align-items:center;gap:6px;background:rgba(17,19,23,.9);font-size:16px;opacity:.6;transition:opacity .2s}
 #exitB:hover,#exitB:focus-visible{opacity:1}
+#clock i{display:inline-block;width:1.04em;text-align:center;font-style:normal}      /* KSG digits differ in width: fixed slots keep the menu still */
 #exitB{color:var(--tally);font-size:19px;min-height:52px;padding:0 20px 0 14px;border-radius:26px;opacity:.85}#exitB svg{width:24px;height:24px}
 #dockTog{color:var(--tally);width:62px;height:62px}#dockTog svg{width:32px;height:32px}
 #gap{top:calc(var(--sat) + 72px)!important}
@@ -876,7 +877,7 @@ function shownIndex(t) {
 function tick(force) {
   if (!song) return;
   const t = clock.t, d = clock.dur;
-  $('clock').textContent = fmt(t) + ' / ' + fmt(d);
+  { const c = fmt(t) + ' / ' + fmt(d); if (c !== $('clock').dataset.v) { $('clock').dataset.v = c; $('clock').innerHTML = c.replace(/\d/g, '<i>$&</i>'); } }   // each digit in its own fixed slot so the time (and the menu) don't shift
   $('sfill').style.width = Math.min(100, t / d * 100) + '%';
   $('pvT').textContent = fmt(t);
   $('play').textContent = clock.playing ? 'Pause' : 'Play';
