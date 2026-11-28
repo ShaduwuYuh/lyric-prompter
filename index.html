@@ -104,7 +104,7 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
 .L.lab{font-size:calc(var(--fs)*.36);color:var(--tally);font-weight:700;padding-top:.8em;letter-spacing:.02em}
 .L .w.sung{color:var(--hl,var(--tally))}
 #stage.hl-none .L .w.sung{color:inherit}
-#stage.hl-ul .L .w.sung{text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.14em;text-decoration-color:var(--hl,var(--tally))}
+#stage.hl-ul .L .w.sung{color:inherit;text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.14em;text-decoration-color:var(--hl,var(--tally))}
 #stage.hl-ul.hl-none .L .w.sung{text-decoration-color:currentColor}
 .sw{width:34px;min-width:34px!important;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid transparent}
 .sw.on{border-color:var(--ink)}
@@ -131,6 +131,10 @@ input[type=color].sw::-webkit-color-swatch-wrapper{padding:0}input[type=color].s
 #dockTog svg{transition:transform .3s}
 #stage.dock-down #dockTog{opacity:.45}#stage.dock-down #dockTog:hover,#stage.dock-down #dockTog:focus-visible{opacity:1}
 #stage.dock-down #dockTog svg{transform:rotate(180deg)}
+#exitB{position:absolute;left:max(14px,var(--sal));top:calc(14px + var(--sat));z-index:3;min-height:44px;padding:0 16px 0 12px;border-radius:22px;
+  display:flex;align-items:center;gap:6px;background:rgba(17,19,23,.9);font-size:16px;opacity:.6;transition:opacity .2s}
+#exitB:hover,#exitB:focus-visible{opacity:1}
+#gap{top:calc(var(--sat) + 72px)!important}
 #scrub{position:relative;height:28px;margin-bottom:8px;cursor:pointer;touch-action:none}
 #scrub .bar{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:#2a2e34}
 #scrub .fill{position:absolute;left:0;top:12px;height:4px;border-radius:2px;background:var(--tally)}
@@ -263,7 +267,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
   <div id="dock">
     <div id="scrub"><div class="bar"></div><div id="loopBand"></div><div class="fill" id="sfill"></div></div>
     <div class="ctl">
-      <button id="back">Setup</button>
+      <button id="back">Exit</button>
       <button id="m10" aria-label="Back 10 seconds">−10s</button>
       <button id="m5" aria-label="Back 5 seconds">−5s</button>
       <button id="rline" aria-label="Restart this line">⟲ Line</button>
@@ -290,6 +294,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <button id="mir">Mirror</button>
     </div>
   </div>
+  <button id="exitB" aria-label="Leave the stage"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Exit</button>
   <button id="dockTog" aria-expanded="true" aria-label="Hide the controls"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <audio id="au" preload="auto"></audio>
@@ -769,7 +774,7 @@ $('dockTog').onclick = () => {
   store.set('dockDown', dockDown); paintDock(); armAutoHide();
 };
 $('stage').addEventListener('pointerdown', e => {
-  if (e.target.closest('#dockTog')) return;
+  if (e.target.closest('#dockTog,#exitB')) return;
   if (autoHidden) { swallow = performance.now() + 600; e.stopPropagation(); e.preventDefault(); showDock(); }
   else if (!dockDown) armAutoHide();
 }, true);
@@ -778,6 +783,8 @@ au.addEventListener('play', armAutoHide); au.addEventListener('pause', () => { i
 $('perform').onclick = async () => { $('stage').classList.add('show'); $('setup').style.display = 'none'; $('syncBox').style.display = 'none'; syncAt = -1;
   try { await document.documentElement.requestFullscreen?.(); } catch {} buildRail(); showDock(); };
 $('back').onclick = () => { clock.pause(); $('stage').classList.remove('show'); $('setup').style.display = ''; try { document.fullscreenElement && document.exitFullscreen(); } catch {} renderSong(); };
+$('exitB').onclick = () => $('back').click();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('stage').classList.contains('show')) $('back').click(); });
 
 /* keyboard and Bluetooth page-turn pedals */
 document.addEventListener('keydown', e => {
