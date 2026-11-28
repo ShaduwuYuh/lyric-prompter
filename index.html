@@ -653,14 +653,28 @@ document.querySelectorAll('.al').forEach(b => b.onclick = () => setAlign(b.datas
 $('mir').onclick = () => { S.mirror = !S.mirror; store.set('mirror', S.mirror); $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror); };
 
 /* dock auto-hides while playing; a tap brings it back */
-/* the controls drop away with the arrow at the bottom right, and come back with it; remembered per device */
-let swallow = 0, dockDown = store.get('dockDown', false);
-function showDock() {
-  $('dock').classList.toggle('down', dockDown); $('stage').classList.toggle('dock-down', dockDown);
-  $('dockTog').setAttribute('aria-expanded', String(!dockDown));
-  $('dockTog').setAttribute('aria-label', dockDown ? 'Show the controls' : 'Hide the controls');
+/* the controls: the arrow at the bottom right puts them away or brings them back (remembered per device).
+   While they're up and the song plays, they also slide away by themselves after 4 s; a tap on the screen brings them back
+   (that tap doesn't jump to a line). Put away with the arrow, only the arrow brings them back. */
+let swallow = 0, dockDown = store.get('dockDown', false), autoHidden = false, hideT = 0;
+function paintDock() {
+  const down = dockDown || autoHidden;
+  $('dock').classList.toggle('down', down); $('stage').classList.toggle('dock-down', down);
+  $('dockTog').setAttribute('aria-expanded', String(!down));
+  $('dockTog').setAttribute('aria-label', down ? 'Show the controls' : 'Hide the controls');
 }
-$('dockTog').onclick = () => { dockDown = !dockDown; store.set('dockDown', dockDown); showDock(); };
+function armAutoHide() { clearTimeout(hideT); if (!dockDown) hideT = setTimeout(() => { if (clock.playing && !dockDown) { autoHidden = true; paintDock(); } }, 4000); }
+function showDock() { autoHidden = false; paintDock(); armAutoHide(); }      // wake the controls (taps, keys, entering the stage)
+$('dockTog').onclick = () => {
+  if (dockDown || autoHidden) { dockDown = false; autoHidden = false; } else { dockDown = true; clearTimeout(hideT); }
+  store.set('dockDown', dockDown); paintDock(); armAutoHide();
+};
+$('stage').addEventListener('pointerdown', e => {
+  if (e.target.closest('#dockTog')) return;
+  if (autoHidden) { swallow = performance.now() + 600; e.stopPropagation(); e.preventDefault(); showDock(); }
+  else if (!dockDown) armAutoHide();
+}, true);
+au.addEventListener('play', armAutoHide); au.addEventListener('pause', () => { if (autoHidden) showDock(); });
 
 $('perform').onclick = async () => { $('stage').classList.add('show'); $('setup').style.display = 'none'; $('syncBox').style.display = 'none'; syncAt = -1;
   try { await document.documentElement.requestFullscreen?.(); } catch {} buildRail(); showDock(); };
