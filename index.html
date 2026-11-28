@@ -88,7 +88,9 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
 .L.now{color:var(--ink)}.L.soon{color:var(--dim)}.L.past{color:#2b2f35}
 .L.lab{font-size:calc(var(--fs)*.36);color:var(--tally);font-weight:700;padding-top:.8em;letter-spacing:.02em}
 .L .w.sung{color:var(--tally)}
-#gap{position:absolute;left:max(5vw,16px);top:calc(var(--sat) + 18px);font-size:22px;color:var(--dim);display:none}
+#gap{position:absolute;left:max(5vw,16px);right:max(5vw,16px);top:calc(var(--sat) + 18px);font-size:22px;color:var(--dim);display:none}
+#stage[data-al=center] .L,#stage[data-al=center] #gap{text-align:center}
+#stage[data-al=right] .L,#stage[data-al=right] #gap{text-align:right}
 #gap b{color:var(--ink);font-size:30px;font-variant-numeric:tabular-nums}
 #dock{position:absolute;left:0;right:0;bottom:0;padding:12px max(16px,var(--sar)) calc(12px + var(--sab)) max(16px,var(--sal));background:linear-gradient(transparent,rgba(6,7,8,.92) 28%);transition:opacity .3s,transform .3s}
 #dock.hide{opacity:0;transform:translateY(30px);pointer-events:none}
@@ -230,6 +232,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <div class="grp"><span>Size</span><button id="fsDn" aria-label="Smaller text">A−</button><button id="fsUp" aria-label="Bigger text">A+</button></div>
       <div class="grp"><span>Early</span><input type="range" id="lead" min="0" max="1.5" step="0.1" value="0.4"><span id="leadV">0.4s</span></div>
       <div class="grp"><span>Run-up</span><input type="range" id="pre" min="0" max="6" step="0.5" value="2"><span id="preV">2s</span></div>
+      <div class="grp" role="group" aria-label="Line position"><span>Align</span><button class="al" data-al="left" aria-label="Lyrics on the left">Left</button><button class="al" data-al="center" aria-label="Lyrics centred">Center</button><button class="al" data-al="right" aria-label="Lyrics on the right">Right</button></div>
       <button id="mir">Mirror</button>
     </div>
   </div>
@@ -296,7 +299,7 @@ const SAMPLE = `[ti:Neon Road (sample)]
 /* ---------- state ---------- */
 let songs = [], song = null, url = null;
 const au = $('au');
-const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false) };
+const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false), align: store.get('align', 'left') };
 
 /* a clock that is the audio when there is audio, and its own timer when there isn't */
 const clock = {
@@ -636,6 +639,9 @@ $('fsDn').onclick = () => { S.fs = Math.max(22, Math.round(S.fs / 1.12)); applyF
 $('spd').oninput = e => setRate(+e.target.value);
 $('lead').oninput = e => { S.lead = +e.target.value; store.set('lead', S.lead); $('leadV').textContent = S.lead.toFixed(1) + 's'; tick(true); };
 $('pre').oninput = e => { S.pre = +e.target.value; store.set('pre', S.pre); $('preV').textContent = S.pre + 's'; };
+function setAlign(a) { S.align = ['left', 'center', 'right'].includes(a) ? a : 'left'; store.set('align', S.align); $('stage').dataset.al = S.align;
+  document.querySelectorAll('.al').forEach(b => { const on = b.dataset.al === S.align; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+document.querySelectorAll('.al').forEach(b => b.onclick = () => setAlign(b.dataset.al));
 $('mir').onclick = () => { S.mirror = !S.mirror; store.set('mirror', S.mirror); $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror); };
 
 /* dock auto-hides while playing; a tap brings it back */
@@ -689,6 +695,7 @@ $('spd').value = S.rate; $('spdV').textContent = S.rate.toFixed(2) + '×';
 $('lead').value = S.lead; $('leadV').textContent = S.lead.toFixed(1) + 's';
 $('pre').value = S.pre; $('preV').textContent = S.pre + 's';
 $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror);
+setAlign(S.align);
 applyFs();
 (async () => {
   db = await idb(); songs = await loadAll();
