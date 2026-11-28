@@ -1,7 +1,7 @@
 // Lyric Prompter offline worker: keeps the app's own files so it opens with no connection.
 // Cache first (instant on set, even on bad signal), then refresh in the background so the next open has updates.
 // Bump VERSION when the file list changes.
-const VERSION = 'lp-v19';
+const VERSION = 'lp-v20';
 const CDN = 'lp-cdn';            // the on-device speech library (pinned version), kept across app updates
 const FILES = ['./', 'index.html', 'asr-worker.js', 'manifest.webmanifest', 'logos/ksg.png', 'logos/eye.png', 'logos/lp.png', 'logos/burst.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
@@ -25,6 +25,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;   // lyric-making talks to the PC live
+  // only the app's own page counts as the app; any other page (a tryout, say) is fetched as it is
+  if (req.mode === 'navigate' && !/\/(index\.html)?$/.test(u.pathname)) return;
   e.respondWith(caches.open(VERSION).then(async cache => {
     const key = req.mode === 'navigate' ? 'index.html' : req;
     const hit = await cache.match(key, { ignoreSearch: true });
