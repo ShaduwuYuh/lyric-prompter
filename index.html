@@ -200,7 +200,8 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
 @font-face{font-family:"KSG Color";src:url(fonts/KSG2-ColorBold.ttf) format("truetype");font-weight:100 900;font-style:normal;font-display:block}
 :root{--sys:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
 body{font-family:"KSG Bold",var(--sys);font-synthesis:none}
-.brand{font-size:33px;letter-spacing:0;color:var(--tally);text-transform:uppercase}
+.brand{display:block;line-height:0}
+.brand img{display:block;width:clamp(260px,50vw,480px);height:auto;user-select:none;-webkit-user-drag:none}
 #intro{font-size:14px;margin:0 0 2px}#off{font-size:13px;margin:0 0 20px!important}
 /* owner: grey helper text and the lyrics themselves read easier in the normal font; times, headings and buttons stay KSG */
 .sub,.note,.status,#progMsg,.lt,textarea{font-family:var(--sys)}
@@ -244,7 +245,7 @@ html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w
     <img src="logos/eye.png" alt="" class="lg-eye">
     <img src="logos/lp.png" alt="LP" class="lg-lp">
   </div>
-  <b class="brand">Lyric Prompter</b>
+  <b class="brand"><img src="logos/title.webp" alt="Lyric Prompter" width="1200" height="411"></b>
   <div class="row acts"><button id="addSong">Add song</button><button id="syncPill" class="pill" data-state="off">Sync off</button><button id="perform">Go to stage</button></div>
 </div></header>
 <main class="wrap">
