@@ -1,21 +1,29 @@
 // Lyric Prompter offline worker: keeps the app's own files so it opens with no connection.
 // Cache first (instant on set, even on bad signal), then refresh in the background so the next open has updates.
 // Bump VERSION when the file list changes.
-const VERSION = 'lp-v16';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'logos/ksg.png', 'logos/eye.png', 'logos/lp.png', 'logos/burst.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
+const VERSION = 'lp-v17';
+const CDN = 'lp-cdn';            // the on-device speech library (pinned version), kept across app updates
+const FILES = ['./', 'index.html', 'asr-worker.js', 'manifest.webmanifest', 'logos/ksg.png', 'logos/eye.png', 'logos/lp.png', 'logos/burst.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== CDN && k !== 'transformers-cache').map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   const u = new URL(req.url);
+  if (req.method === 'GET' && u.origin === 'https://cdn.jsdelivr.net' && u.pathname.startsWith('/npm/')) {   // pinned library files never change
+    e.respondWith(caches.open(CDN).then(async cache => {
+      const hit = await cache.match(req); if (hit) return hit;
+      const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res;
+    }));
+    return;
+  }
   if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;   // lyric-making talks to the PC live
   e.respondWith(caches.open(VERSION).then(async cache => {
     const key = req.mode === 'navigate' ? 'index.html' : req;

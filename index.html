@@ -287,6 +287,17 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
   </div>
 </div>
 
+<div id="devSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="devH">
+  <div class="sheet-in">
+    <h2 id="devH">Generate on this device?</h2>
+    <p class="note" id="devMsg" style="font-size:15px"></p>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button id="devNo">Cancel</button>
+      <button class="go" id="devGo">Generate here</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" role="status"></div>
 
 <div id="stage">
@@ -579,17 +590,124 @@ function genHint(warn) {
     : 'Listens to the song and writes the lyrics in time with it. Paste the lyrics above first for the most accurate result.';
 }
 const PC_OFF = isPad
-  ? 'Lyrics are generated on the PC. Generate them there and, with Sync on, they appear here.'
+  ? 'Press Generate lyrics to make them on this iPad, or generate them on the PC and they arrive through Sync.'
   : 'The lyric-maker isn\'t running. Double-click "6 - Lyric Prompter.bat" in the AI Clipper folder, keep its window open, then press Generate lyrics again.';
 $('gen').onclick = async () => { if (!song) return;
   if (!song.audio) return genHint('This song has no audio to listen to. Add it again with its audio file.');
   if (making.has(song.id) && !making.get(song.id).err) { sheetSong = song.id; $('sheet').hidden = false; return showWork(song); }
   $('gen').disabled = true; $('gen').textContent = 'Looking for the PC…';
   const ok = await findPC(); $('gen').disabled = false; $('gen').textContent = 'Generate lyrics';
-  if (!ok) return genHint(PC_OFF);
+  const lyr = song.lines.map(l => l.text).filter(Boolean).join('\n');
+  if (!ok) {                                       // no PC: offer to listen on this device instead
+    genHint();
+    if (!(await askDevice())) return genHint(PC_OFF);
+    if (song.lines.length) snap();
+    sheetSong = song.id; $('sheet').hidden = false; return makeLyricsHere(song, lyr);
+  }
   genHint();
-  const lyr = song.lines.map(l => l.text).filter(Boolean).join('\n'); if (song.lines.length) snap();
+  if (song.lines.length) snap();
   sheetSong = song.id; $('sheet').hidden = false; makeLyrics(song, lyr); };
+
+/* ---------- Generate lyrics on this device (iPad, or the PC without the .bat) ---------- */
+function askDevice() {
+  return new Promise(res => {
+    const here = isPad ? 'this iPad' : 'this computer';
+    $('devH').textContent = `Generate on ${here}?`;
+    $('devMsg').innerHTML = (isPad ? '' : 'The PC lyric-maker isn\'t running (it\'s faster and more accurate: start "6 - Lyric Prompter.bat"). ')
+      + `This listens to the song on ${here}. The first time it downloads the speech model (about 200 MB, so use Wi-Fi), then it works offline.`
+      + ' It takes a minute or two for a song. Paste the lyrics first for the best result.';
+    $('devGo').textContent = `Generate on ${here}`;
+    const done = v => { $('devSheet').hidden = true; $('devGo').onclick = $('devNo').onclick = null; res(v); };
+    $('devGo').onclick = () => done(true); $('devNo').onclick = () => done(false);
+    $('devSheet').hidden = false;
+  });
+}
+const norm = w => String(w).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9']/g, '').replace(/^'+|'+$/g, '');
+const near = (x, y) => x === y || (x.length > 3 && y.length > 3 && x.slice(0, 4) === y.slice(0, 4) && Math.abs(x.length - y.length) <= 2);
+/* pasted lyrics + heard words -> lines with word times (longest common run, unmatched words spread between neighbours) */
+function alignLyrics(textLines, heard) {
+  const lyr = []; textLines.forEach((s, i) => { if (!isLab(s)) s.split(/\s+/).filter(Boolean).forEach(w => lyr.push({ i, w })); });
+  const a = lyr.map(x => norm(x.w)), b = heard.map(x => norm(x.t)), n = a.length, m = b.length;
+  const W = m + 1, dp = new Uint16Array((n + 1) * W);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    dp[i * W + j] = a[i] && near(a[i], b[j]) ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+  const times = new Array(n).fill(null); let matched = 0;
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (a[i] && near(a[i], b[j])) { times[i] = heard[j].s; matched++; i++; j++; }
+    else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) i++; else j++;
+  }
+  const known = times.map((t, k) => t == null ? -1 : k).filter(k => k >= 0);
+  if (!known.length) throw new Error('None of the lyrics matched what was heard - is this the right song?');
+  for (let k = 0; k < n; k++) if (times[k] == null) {
+    const p = known.filter(x => x < k).pop(), q = known.find(x => x > k);
+    times[k] = p == null ? Math.max(0, times[q] - 0.4 * (q - k)) : q == null ? times[p] + 0.4 * (k - p) : times[p] + (times[q] - times[p]) * (k - p) / (q - p);
+  }
+  for (let k = 1; k < n; k++) times[k] = Math.max(times[k], times[k - 1]);
+  let wi = 0;
+  const lines = textLines.map(s => {
+    if (isLab(s)) return { t: null, text: s, lab: true, words: null };
+    const ws = s.split(/\s+/).filter(Boolean).map(w => ({ w, t: +times[wi++].toFixed(2) }));
+    return { t: ws.length ? ws[0].t : null, text: ws.map(x => x.w).join(' '), lab: false, words: ws };
+  });
+  return { lines, summary: `Matched ${matched} of ${n} lyric words to the singing (${Math.floor(matched * 100 / Math.max(1, n))}%).` };
+}
+/* no lyrics: the heard words split into lines at pauses, sentence ends and ~9 words */
+function groupHeard(heard) {
+  const lines = []; let cur = [];
+  heard.forEach((w, k) => {
+    cur.push(w); const gap = k + 1 < heard.length ? heard[k + 1].s - w.e : 99;
+    if (gap > 0.55 || cur.length >= 9 || (/[.?!,]$/.test(w.t) && cur.length >= 4)) {
+      const ws = cur.map(x => ({ w: x.t, t: +x.s.toFixed(2) })); lines.push({ t: ws[0].t, text: ws.map(x => x.w).join(' '), lab: false, words: ws }); cur = [];
+    }
+  });
+  return { lines, summary: 'Lyrics written from what was heard - check the spelling.' };
+}
+async function toMono16k(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+  const buf = await new Promise((res, rej) => { const p = ac.decodeAudioData(blob instanceof ArrayBuffer ? blob : null, res, rej); if (p && p.then) p.then(res, rej); });
+  ac.close && ac.close();
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const off = new OAC(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const r = await off.startRendering(); return r.getChannelData(0).slice();
+}
+let asrWorker = null;
+async function makeLyricsHere(s, lyrics) {
+  const m = { pct: 1, msg: 'Reading the song…', busy: true }; making.set(s.id, m); showWork(s);
+  try {
+    const audio = await toMono16k(await s.audio.arrayBuffer());
+    if (!asrWorker) asrWorker = new Worker('asr-worker.js', { type: 'module' });
+    const files = new Map();
+    const words = await new Promise((res, rej) => {
+      asrWorker.onmessage = e => {
+        const d = e.data;
+        if (d.type === 'load') {                                     // first time: model download 2-30%
+          files.set(d.file, [d.loaded, d.total]); let l = 0, t = 0; files.forEach(([a, b]) => { l += a; t += b; });
+          m.busy = false; m.pct = Math.round(2 + 28 * (t ? l / t : 0));
+          m.msg = `Getting the speech model ready… ${(l / 1048576).toFixed(0)} of ${(t / 1048576).toFixed(0)} MB (only the first time)`; showWork(s);
+        } else if (d.type === 'ready') { m.busy = false; m.pct = 30; m.msg = 'Listening to the vocals… 0%'; showWork(s); }
+        else if (d.type === 'progress') { m.pct = Math.round(30 + 65 * d.frac); m.msg = `Listening to the vocals… ${Math.round(d.frac * 100)}%`; showWork(s); }
+        else if (d.type === 'done') res(d.words);
+        else if (d.type === 'error') rej(new Error(d.message));
+      };
+      asrWorker.onerror = e => rej(new Error(e.message || 'The speech model couldn\'t start on this device.'));
+      m.msg = 'Starting the speech model…'; showWork(s);
+      asrWorker.postMessage({ audio }, [audio.buffer]);
+    });
+    if (!words.length) throw new Error('No singing was heard in this song.');
+    m.pct = 97; m.msg = 'Lining up the lyrics…'; showWork(s);
+    const textLines = lyrics.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const r = textLines.length ? alignLyrics(textLines, words) : groupHeard(words);
+    s.lines = r.lines; s.lines.forEach(fixLabel); changed(s);
+    m.pct = 100; m.busy = false; m.done = true; m.msg = `Done. ${s.lines.filter(l => !l.lab).length} lines. ${r.summary}`;
+    showWork(s); if (song && song.id === s.id) { renderSong(); buildRail(); }
+    toast(`Lyrics ready for “${s.name}”. ${r.summary}`);
+    setTimeout(() => { making.delete(s.id); if (song && song.id === s.id) renderStatus(); }, 1500);
+  } catch (e) {
+    m.err = (e && e.message) || String(e); m.busy = false; showWork(s);
+    if (asrWorker && /memory|webgpu|device/i.test(m.err)) { asrWorker.terminate(); asrWorker = null; }
+  }
+}
 
 /* ---------- Send to iPad: one file holding the song and its lyrics ---------- */
 const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
