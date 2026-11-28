@@ -107,7 +107,7 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
 /* Look: Scroll (classic) / Fade / Focus. --a = how many lines away from the line on show (0-4), set by tick() */
 .L{transition:color .25s,opacity .55s ease,transform .55s cubic-bezier(.2,.7,.2,1),filter .55s ease;transform-origin:left center}
 #stage[data-al=center] .L{transform-origin:center}#stage[data-al=right] .L{transform-origin:right center}
-#stage.mo-focus #rail{transition-duration:.6s}
+#stage.mo-focus #rail{transition-duration:.45s}
 #stage.mo-focus .L{color:var(--ink);opacity:calc(1 - var(--a,0) * .22);transform:scale(calc(1 - var(--a,0) * .06));filter:blur(calc(var(--a,0) * .55px))}
 #stage.mo-focus .L.past{opacity:calc(.5 - var(--a,0) * .12)}
 #stage.mo-focus .L.lab{color:var(--tally)}
@@ -143,6 +143,13 @@ input[type=color].sw::-webkit-color-swatch-wrapper{padding:0}input[type=color].s
 #stage[data-al=center] .L,#stage[data-al=center] #gap{text-align:center}
 #stage[data-al=right] .L,#stage[data-al=right] #gap{text-align:right}
 #gap b{color:var(--ink);font-size:30px;font-variant-numeric:tabular-nums}
+/* count-in: big 3, 2, 1 over a dimmed stage */
+#cd{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(6,7,8,.6);pointer-events:none}
+#cd[hidden]{display:none}
+#cd span{font-size:min(48vh,48vw);line-height:1;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;text-shadow:0 0 60px rgba(255,77,61,.35)}
+#cd.pop span{animation:cdPop 1s cubic-bezier(.2,.7,.2,1) both}
+@keyframes cdPop{0%{opacity:0;transform:scale(1.4)}14%{opacity:1;transform:scale(1)}78%{opacity:1;transform:scale(.97)}100%{opacity:0;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){#cd.pop span{animation:none}}
 #dock{position:absolute;left:0;right:0;bottom:0;padding:12px max(16px,var(--sar)) calc(12px + var(--sab)) max(16px,var(--sal));background:linear-gradient(transparent,rgba(6,7,8,.92) 28%);transition:opacity .3s,transform .3s}
 #dock{padding-right:calc(max(16px,var(--sar)) + 64px)}
 #dock.down{transform:translateY(110%);opacity:0;pointer-events:none}
@@ -292,6 +299,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <button id="m10" aria-label="Back 10 seconds">−10s</button>
       <button id="m5" aria-label="Back 5 seconds">−5s</button>
       <button id="rline" aria-label="Restart this line">⟲ Line</button>
+      <button id="cdB" aria-pressed="false" aria-label="Count in 3, 2, 1 before playing">3·2·1</button>
       <button class="go play" id="play">Play</button>
       <button id="nline" aria-label="Next line">Line ⟶</button>
       <div class="grp" role="group" aria-label="Replay bars"><button id="inB" aria-label="Loop starts at this line">In</button><button id="outB" aria-label="Loop ends after this line">Out</button><button id="loopB" aria-pressed="false">Loop</button><button id="clrB" aria-label="Clear the loop">✕</button><span id="loopTag"></span></div>
@@ -317,6 +325,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <button id="mir">Mirror</button>
     </div>
   </div>
+  <div id="cd" hidden aria-live="assertive"></div>
   <button id="exitB" aria-label="Leave the stage"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Exit</button>
   <button id="dockTog" aria-expanded="true" aria-label="Hide the controls"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
@@ -660,6 +669,12 @@ function wordTimes(i) {
 }
 let last = -2;
 function currentIndex(t) { let cur = -1; song.lines.forEach((l, i) => { if (!l.lab && l.t != null && l.t <= t) cur = i; }); return cur; }
+/* the line on show: the sung line stays in the centre until its last word has started, then Early may bring up the next */
+function shownIndex(t) {
+  const sing = currentIndex(t);
+  const nx = song.lines.findIndex((l, i) => i > sing && !l.lab && l.t != null);
+  return nx >= 0 && t >= song.lines[nx].t - S.lead && (sing < 0 || t >= wordTimes(sing).at(-1)) ? nx : sing;
+}
 function tick(force) {
   if (!song) return;
   const t = clock.t, d = clock.dur;
@@ -669,8 +684,8 @@ function tick(force) {
   $('play').textContent = clock.playing ? 'Pause' : 'Play';
   if (!$('stage').classList.contains('show')) return;
   if (loopCheck(t)) return;
-  const cur = currentIndex(t + S.lead);       // the line on show (Early brings it up a little before it's sung)
   const sing = currentIndex(t);               // the line actually being sung: it keeps its highlight to the last word
+  const cur = shownIndex(t);                  // the line on show, centred
   const els = $('rail').children;
   const key = cur + ':' + sing;
   if (key !== last || force) {
@@ -691,7 +706,8 @@ function tick(force) {
     else {
     // keep the live line at 34% of the screen (the first label sits above it when there is one)
     const target = cur >= 0 ? els[cur] : els[0];
-    if (target) { const y = window.innerHeight * 0.34 - target.offsetTop; $('rail').style.transform = `translateY(${y}px)`; }
+    // the line on show sits in the middle of the screen
+    if (target) { const y = window.innerHeight * 0.5 - target.offsetTop - target.offsetHeight / 2; $('rail').style.transform = `translateY(${y}px)`; }
     }
   }
   const smooth = fillOn();
@@ -724,14 +740,14 @@ setInterval(() => { if (!clock.playing) return; if (!clock.has() && clock.t >= c
 au.onplay = loop; au.onpause = () => tick(true);
 au.onended = () => { if (R.on && R.a != null && R.b != null) { jump(Math.max(0, R.a - S.pre), true); return; } tick(true); };   // a loop that ends at the song's end au.onseeked = () => tick(true); au.onloadedmetadata = buildRail;
 
-function jump(t, run) { clock.t = t; if (run && !clock.playing) clock.play(); }
+function jump(t, run) { clock.t = t; if (run && !clock.playing) startPlay(); }
 function lineStart(i) { return Math.max(0, song.lines[i].t - S.pre); }
 $('m5').onclick = () => jump(clock.t - 5);
 $('m10').onclick = () => jump(clock.t - 10);
 $('p5').onclick = () => jump(clock.t + 5);
-$('rline').onclick = () => { const c = currentIndex(clock.t + S.lead); if (c >= 0) jump(lineStart(c), true); };
-$('nline').onclick = () => { const c = currentIndex(clock.t + S.lead); const n = song.lines.findIndex((l, i) => i > c && !l.lab && l.t != null); if (n >= 0) jump(Math.max(0, song.lines[n].t - S.lead - 0.05)); };
-$('play').onclick = () => clock.toggle();
+$('rline').onclick = () => { const c = shownIndex(clock.t); if (c >= 0) jump(lineStart(c), true); };
+$('nline').onclick = () => { const c = shownIndex(clock.t); const n = song.lines.findIndex((l, i) => i > c && !l.lab && l.t != null); if (n >= 0) jump(Math.max(0, song.lines[n].t - S.lead - 0.05)); };
+$('play').onclick = () => { if (performance.now() < swallow) return; if (counting) return cancelCount(); clock.playing ? clock.pause() : startPlay(); };
 $('rail').onclick = e => { const r = e.target.closest('.L'); if (!r || performance.now() < swallow) return; const i = +r.dataset.i, l = song.lines[i];
   const tgt = l.lab ? song.lines.slice(i + 1).find(x => !x.lab && x.t != null) : l; if (tgt && tgt.t != null) jump(Math.max(0, tgt.t - S.pre), true); };
 
@@ -800,11 +816,11 @@ function loopPaint() {
     e.classList.toggle('inloop', has && !l.lab && l.t != null && l.t >= R.a - 0.01 && l.t < R.b - 0.01); });
 }
 const lineEnd = i => { const n = song.lines.find((l, k) => k > i && !l.lab && l.t != null); return n ? n.t : clock.dur; };
-$('inB').onclick = () => { let c = currentIndex(clock.t + S.lead);
+$('inB').onclick = () => { let c = shownIndex(clock.t);
   if (c < 0) c = song.lines.findIndex(l => !l.lab && l.t != null);          // before the first line: start at the first line
   R.a = c >= 0 ? song.lines[c].t : clock.t;
   if (R.b != null && R.b <= R.a) R.b = null; loopPaint(); };
-$('outB').onclick = () => { const c = currentIndex(clock.t + S.lead);
+$('outB').onclick = () => { const c = shownIndex(clock.t);
   R.b = c >= 0 ? lineEnd(c) : clock.t; if (R.a == null || R.a >= R.b) R.a = c >= 0 ? song.lines[c].t : Math.max(0, R.b - 4);
   R.on = true; loopPaint(); };
 $('loopB').onclick = () => { if (R.a == null || R.b == null) return toast('Press In at the first bar and Out at the last bar first.');
@@ -836,14 +852,33 @@ $('dockTog').onclick = () => {
 };
 $('stage').addEventListener('pointerdown', e => {
   if (e.target.closest('#dockTog,#exitB')) return;
+  if (counting) { swallow = performance.now() + 600; e.stopPropagation(); e.preventDefault(); cancelCount(); return; }
   if (autoHidden) { swallow = performance.now() + 600; e.stopPropagation(); e.preventDefault(); showDock(); }
   else if (!dockDown) armAutoHide();
 }, true);
+/* count-in: with 3·2·1 on, every start of playback drops the controls and counts 3, 2, 1 first. A tap cancels it. */
+let counting = false, cdT = [];
+function startPlay() {
+  if (!S.countin || !$('stage').classList.contains('show')) return clock.play();
+  cancelCount(true); counting = true; autoHidden = true; clearTimeout(hideT); paintDock();
+  const el = $('cd'); let n = 3;
+  const step = () => {
+    if (!counting) return;
+    if (n === 0) { counting = false; el.hidden = true; clock.play(); return; }
+    el.innerHTML = `<span>${n}</span>`; el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    n--; cdT.push(setTimeout(step, 1000));
+  };
+  step();
+}
+function cancelCount(quiet) { const was = counting; counting = false; cdT.forEach(clearTimeout); cdT = []; $('cd').hidden = true; if (was && !quiet) showDock(); }
+function setCount(v) { S.countin = !!v; store.set('countin', S.countin); $('cdB').classList.toggle('on', S.countin); $('cdB').setAttribute('aria-pressed', String(S.countin)); }
+$('cdB').onclick = () => setCount(!S.countin);
+setCount(store.get('countin', false));
 au.addEventListener('play', armAutoHide); au.addEventListener('pause', () => { if (autoHidden) showDock(); });
 
 $('perform').onclick = async () => { $('stage').classList.add('show'); $('setup').style.display = 'none'; $('syncBox').style.display = 'none'; syncAt = -1;
   try { await document.documentElement.requestFullscreen?.(); } catch {} buildRail(); showDock(); };
-$('back').onclick = () => { clock.pause(); $('stage').classList.remove('show'); $('setup').style.display = ''; try { document.fullscreenElement && document.exitFullscreen(); } catch {} renderSong(); };
+$('back').onclick = () => { cancelCount(true); clock.pause(); $('stage').classList.remove('show'); $('setup').style.display = ''; try { document.fullscreenElement && document.exitFullscreen(); } catch {} renderSong(); };
 $('exitB').onclick = () => $('back').click();
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('stage').classList.contains('show')) $('back').click(); });
 
@@ -851,7 +886,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('stage')
 document.addEventListener('keydown', e => {
   if (!$('stage').classList.contains('show') || e.target.closest('input,textarea')) return;
   const k = e.key; let used = true;
-  if (k === ' ' || k === 'k') clock.toggle();
+  if (k === ' ' || k === 'k') $('play').click();
   else if (k === 'ArrowLeft') jump(clock.t - (e.shiftKey ? 10 : 5));
   else if (k === 'ArrowRight') jump(clock.t + 5);
   else if (k === 'ArrowUp' || k === 'PageUp') $('rline').click();
