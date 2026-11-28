@@ -33,9 +33,18 @@ button.on{border-color:var(--tally);color:var(--tally)}
 .top-in{max-width:980px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px max(16px,var(--sar)) 16px max(16px,var(--sal))}
 .logos{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
 .logos img{display:block;height:auto;user-select:none;-webkit-user-drag:none}
-.lg-ksg{justify-self:start;width:clamp(96px,20vw,170px)}
+.lg-ksg{justify-self:start;width:clamp(84px,17vw,146px)}
 .lg-eye{justify-self:center;height:clamp(64px,11vw,96px)!important;width:auto}
-.lg-lp{justify-self:end;height:clamp(46px,8vw,72px)!important;width:auto}
+.lg-lp{justify-self:end;height:clamp(40px,7vw,62px)!important;width:auto}
+#perform{font-weight:700;border-color:#4a5059}
+/* soft gradient + the faint burst logo, fixed in the middle of the screen while the page scrolls */
+#bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(120% 80% at 50% 0%,#1a1d24 0%,rgba(26,29,36,0) 60%),
+             radial-gradient(90% 70% at 50% 100%,#14110f 0%,rgba(20,17,15,0) 65%),
+             linear-gradient(180deg,#0c0e12 0%,#060708 100%)}
+#bgfx::after{content:"";position:absolute;left:50%;top:50%;width:min(78vw,78vh,760px);aspect-ratio:975/1000;transform:translate(-50%,-50%);
+  background:url(logos/burst.png) center/contain no-repeat;opacity:.06}
+.top{background:transparent}
 .brand{font-size:24px;letter-spacing:-.01em;text-align:center}
 .acts{justify-content:center}
 button:disabled{opacity:.4;cursor:default}
@@ -52,7 +61,7 @@ label.file.big{display:flex;justify-content:center;min-height:72px;font-size:19p
 .pill::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:#59606a;vertical-align:1px}
 .pill[data-state=ok]::before{background:#4cc38a}.pill[data-state=busy]::before{background:#f5b83d}.pill[data-state=err]::before{background:var(--tally)}
 .pill[data-state=err]{color:var(--tally)}
-.gen{width:100%;min-height:60px;font-size:20px;margin-top:10px}
+.gen{width:100%;min-height:48px;font-size:18px;margin-top:10px}
 #genNote.warn{color:var(--tally)}
 .pc{display:none}body.has-pc .pc{display:revert}
 #toast{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);z-index:30;background:#1b1e23;border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:calc(100% - 32px);display:none}
@@ -65,7 +74,7 @@ h1{font-size:40px;line-height:1.05;margin:4px 0 4px;text-wrap:balance}
 h2{font-size:22px;margin:0 0 10px}
 .sub{color:var(--dim);margin:0 0 22px;max-width:62ch}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+.card{background:rgba(17,19,23,.8);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
 .lib{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
 .lib button{flex:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib button.cur{border-color:var(--ink)}
@@ -122,6 +131,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
 </style>
 </head>
 <body>
+<div id="bgfx" aria-hidden="true"></div>
 <div id="setup">
 <header class="top"><div class="top-in">
   <div class="logos">
@@ -130,7 +140,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
     <img src="logos/lp.png" alt="LP" class="lg-lp">
   </div>
   <b class="brand">Lyric Prompter</b>
-  <div class="row acts"><button id="addSong">Add song</button><button id="syncPill" class="pill" data-state="off">Sync off</button><button class="go" id="perform">Go to stage</button></div>
+  <div class="row acts"><button id="addSong">Add song</button><button id="syncPill" class="pill" data-state="off">Sync off</button><button id="perform">Go to stage</button></div>
 </div></header>
 <main class="wrap">
   <p class="sub" id="intro">Add a song, check the lyrics, then hand the iPad to the artist.</p>
