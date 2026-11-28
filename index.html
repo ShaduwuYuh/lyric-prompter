@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lyric Prompter</title>
+<meta name="theme-color" content="#060708">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prompter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+/* VOICE: on-set and calm; built to be read from three metres while performing
+   IDEA: a stage prompter with a camera tally light: dark glass, one live line, red marks what's been sung
+   PICTURE: the lyric column itself, the current line huge and lit, the next lines dimmer below
+   COLOUR and TYPE: black stage #060708, white live line, tally red #ff4d3d for sung words; the iPad's own system font (works offline)
+   LAYOUT: setup = library + song editor in one column; stage = full screen lyrics, control dock at the bottom */
+:root{color-scheme:dark;--bg:#060708;--panel:#111317;--line:#23262c;--ink:#f4f5f6;--dim:#7c838c;--faint:#3b4047;--tally:#ff4d3d;--fs:64px;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;touch-action:manipulation}
+button:hover{border-color:#3a3f47}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--tally);outline-offset:2px}
+button.go{background:var(--tally);border-color:var(--tally);color:#fff;font-weight:700}
+button.on{border-color:var(--tally);color:var(--tally)}
+.top{position:sticky;top:0;z-index:5;background:rgba(6,7,8,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:var(--sat)}
+.top-in{max-width:980px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px max(16px,var(--sar)) 10px max(16px,var(--sal))}
+.brand{font-size:22px;letter-spacing:-.01em}
+button:disabled{opacity:.4;cursor:default}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.66);display:grid;place-items:center;padding:16px}
+.sheet[hidden]{display:none}
+.sheet-in{width:min(560px,100%);max-height:calc(100% - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+label.file.big{display:flex;justify-content:center;min-height:72px;font-size:19px;font-weight:700;border-color:var(--tally)}
+.prog{height:12px;border-radius:6px;background:#23262c;overflow:hidden;margin-top:6px}
+#progBar{height:100%;width:0;background:var(--tally);border-radius:6px;transition:width .4s}
+#progBar.busy{width:30%!important;animation:busy 1.2s ease-in-out infinite alternate}
+@keyframes busy{from{transform:translateX(-10%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){#progBar.busy{animation:none;width:100%!important;opacity:.5}}
+.pc{display:none}body.has-pc .pc{display:revert}
+#toast{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);z-index:30;background:#1b1e23;border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:calc(100% - 32px);display:none}
+.lt{width:100%;min-height:40px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;font-size:16px}
+.lt:hover{border-color:var(--line)}.lt:focus{border-color:var(--tally);background:#0b0c0f;outline:none}
+.ln.lab .lt{color:var(--tally);font-size:14px;font-weight:700}
+.ln.untimed .t{color:var(--tally)}
+.wrap{max-width:980px;margin:0 auto;padding:20px max(16px,var(--sar)) calc(40px + var(--sab)) max(16px,var(--sal))}
+h1{font-size:40px;line-height:1.05;margin:4px 0 4px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px}
+.sub{color:var(--dim);margin:0 0 22px;max-width:62ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+.lib{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.lib button{flex:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib button.cur{border-color:var(--ink)}
+label.file{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;border:1px dashed #4a5059;cursor:pointer}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
+input[type=text]{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#0b0c0f;font-size:16px;width:100%}
+textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0b0c0f;font-size:16px;line-height:1.45}
+.note{color:var(--dim);font-size:14px;margin:8px 0 0}
+.status{font-size:15px;color:var(--dim)}.status b{color:var(--ink)}
+.lines{margin-top:12px;border-top:1px solid var(--line)}
+.ln{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.ln .t{font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.ln.lab .x{color:var(--dim);font-size:14px}
+.ln.next{background:linear-gradient(90deg,rgba(255,77,61,.16),transparent)}
+.ln .nud{display:flex;gap:4px}.ln .nud button{min-height:36px;min-width:44px;padding:0 8px;font-size:14px}
+.tap{width:100%;min-height:120px;font-size:28px;margin-top:12px}
+/* stage */
+#stage{position:fixed;inset:0;background:var(--bg);display:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage.show{display:block}
+#stage.mirror #col{transform:scaleX(-1)}
+#view{position:absolute;inset:0;overflow:hidden}
+#col{position:absolute;left:0;right:0;top:0;padding:0 max(5vw,var(--sal),16px);transition:none}
+#rail{transition:transform .38s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){#rail{transition:none}}
+.L{font-size:var(--fs);line-height:1.14;font-weight:700;color:var(--faint);padding:.18em 0;text-wrap:balance;transition:color .25s}
+.L.now{color:var(--ink)}.L.soon{color:var(--dim)}.L.past{color:#2b2f35}
+.L.lab{font-size:calc(var(--fs)*.36);color:var(--tally);font-weight:700;padding-top:.8em;letter-spacing:.02em}
+.L .w.sung{color:var(--tally)}
+#gap{position:absolute;left:max(5vw,16px);top:calc(var(--sat) + 18px);font-size:22px;color:var(--dim);display:none}
+#gap b{color:var(--ink);font-size:30px;font-variant-numeric:tabular-nums}
+#dock{position:absolute;left:0;right:0;bottom:0;padding:12px max(16px,var(--sar)) calc(12px + var(--sab)) max(16px,var(--sal));background:linear-gradient(transparent,rgba(6,7,8,.92) 28%);transition:opacity .3s,transform .3s}
+#dock.hide{opacity:0;transform:translateY(30px);pointer-events:none}
+#scrub{position:relative;height:28px;margin-bottom:8px;cursor:pointer;touch-action:none}
+#scrub .bar{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:#2a2e34}
+#scrub .fill{position:absolute;left:0;top:12px;height:4px;border-radius:2px;background:var(--tally)}
+#scrub i{position:absolute;top:8px;width:2px;height:12px;background:#59606a}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.ctl button{min-width:56px;font-size:17px}
+.ctl .play{min-width:96px;min-height:56px;font-size:20px}
+.ctl .grp{display:flex;gap:6px;align-items:center;padding:0 6px;border-left:1px solid var(--line)}
+.ctl .grp span{font-size:14px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--tally);width:120px;height:44px}
+#clock{font-variant-numeric:tabular-nums;color:var(--dim);font-size:15px;white-space:nowrap}
+@media (max-width:600px){h1{font-size:32px}.ctl .grp{border-left:0}.ln{grid-template-columns:4.4em minmax(0,1fr)}.ln .nud{grid-column:1/-1;justify-content:flex-end}}
+</style>
+</head>
+<body>
+<div id="setup">
+<header class="top"><div class="top-in">
+  <b class="brand">Lyric Prompter</b>
+  <div class="row"><button id="addSong">Add song</button><button class="go" id="perform">Go to stage</button></div>
+</div></header>
+<main class="wrap">
+  <p class="sub" id="intro">Add a song, check the lyrics, then hand the iPad to the artist.</p>
+  <p class="status" id="off" style="margin:-10px 0 20px">Checking offline mode…</p>
+
+  <section class="card">
+    <h2>Library</h2>
+    <div class="lib" id="lib"></div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">This song</h2>
+      <button id="delSong">Remove this song</button>
+    </div>
+    <div style="margin:14px 0 10px"><input type="text" id="name" aria-label="Song name" placeholder="Song name"></div>
+    <p class="status" id="aStat" style="margin:0 0 10px"></p>
+    <div class="row">
+      <button id="remake" class="pc">Re-make lyrics</button>
+      <button id="sendPad">Send to iPad</button>
+    </div>
+    <p class="note pc">Re-make lyrics listens to the song again, using the lyrics below as the guide: fix the words first, then re-make to fix the timing.</p>
+    <p class="note">Send to iPad saves one file with the song and its lyrics. AirDrop it or put it in iCloud Drive, then use Add song on the iPad.</p>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">Paste or edit lyrics as text</summary>
+      <textarea id="txt" placeholder="One line per sung line. [Chorus] on its own line is shown as a label."></textarea>
+      <div class="row" style="margin-top:8px"><button id="useTxt">Use these lyrics</button><span class="note" style="margin:0">With the same number of lines, the timing is kept. Adding or removing lines here clears it, so fix those in Timing below instead.</span></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Timing</h2>
+      <div class="row"><button id="undoEdit" disabled>Undo edit</button><button id="syncBtn">Tap to sync</button><button id="pv">Play / pause</button><span id="pvT" class="status"></span></div>
+    </div>
+    <div id="syncBox" style="display:none">
+      <p class="note">Play the song and tap the big button the moment each highlighted line starts. Undo steps back one line and rewinds 3 seconds.</p>
+      <button class="go tap" id="tapBtn">Tap: line starts</button>
+      <div class="row" style="margin-top:8px"><button id="undoTap">Undo</button><button id="endSync">Done syncing</button></div>
+    </div>
+    <div class="lines" id="lines"></div>
+    <p class="note">Tap any line to fix its words; Enter moves to the next line. Tap a time to jump the song there. ±0.1 nudges a line, Now sets it to the playhead, + adds a line below, ✕ removes one.</p>
+  </section>
+</main>
+</div>
+
+<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetH">
+  <div class="sheet-in">
+    <h2 id="sheetH">Add song</h2>
+    <div id="pickStep">
+      <label class="file big">Choose a song file<input type="file" id="addIn"></label>
+      <p class="note">An audio file (mp3, m4a, wav…), a song file sent from the PC (.lyricsong), or a timed lyrics file (.lrc).</p>
+      <div id="audioStep" hidden>
+        <p class="status" id="pickName"></p>
+        <label for="addLyr" class="note" style="display:block;margin:12px 0 6px">The lyrics (optional, but much more accurate when you paste them)</label>
+        <textarea id="addLyr" placeholder="One line per sung line. [Chorus] on its own line becomes a label."></textarea>
+        <p class="note" id="noPc" hidden>Lyrics are made on the PC. On this device the song is added with these lyrics, and you can tap to sync them.</p>
+      </div>
+    </div>
+    <div id="workStep" hidden>
+      <p class="status" id="progName"></p>
+      <div class="prog"><div id="progBar"></div></div>
+      <p id="progMsg" style="margin:10px 0 0">Starting…</p>
+      <p class="note">You can close this window: the lyrics land in the song when they're done.</p>
+    </div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button id="addEmpty">Start empty</button>
+      <button id="addCancel">Cancel</button>
+      <button class="go" id="addGo" hidden>Make lyrics</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<div id="stage">
+  <div id="view"><div id="col"><div id="rail"></div></div></div>
+  <div id="gap">Next line in <b id="gapN">0</b></div>
+  <div id="dock">
+    <div id="scrub"><div class="bar"></div><div class="fill" id="sfill"></div></div>
+    <div class="ctl">
+      <button id="back">Setup</button>
+      <button id="m10" aria-label="Back 10 seconds">−10s</button>
+      <button id="m5" aria-label="Back 5 seconds">−5s</button>
+      <button id="rline" aria-label="Restart this line">⟲ Line</button>
+      <button class="go play" id="play">Play</button>
+      <button id="nline" aria-label="Next line">Line ⟶</button>
+      <button id="p5" aria-label="Forward 5 seconds">+5s</button>
+      <span id="clock">0:00</span>
+      <div class="grp"><span>Speed</span><input type="range" id="spd" min="0.5" max="1.5" step="0.05" value="1"><span id="spdV">1.00×</span></div>
+      <div class="grp"><span>Size</span><button id="fsDn" aria-label="Smaller text">A−</button><button id="fsUp" aria-label="Bigger text">A+</button></div>
+      <div class="grp"><span>Early</span><input type="range" id="lead" min="0" max="1.5" step="0.1" value="0.4"><span id="leadV">0.4s</span></div>
+      <div class="grp"><span>Run-up</span><input type="range" id="pre" min="0" max="6" step="0.5" value="2"><span id="preV">2s</span></div>
+      <button id="mir">Mirror</button>
+    </div>
+  </div>
+</div>
+<audio id="au" preload="auto"></audio>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = t => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); return m + ':' + (t - m * 60).toFixed(1).padStart(4, '0'); };
+const store = { get(k, d) { try { const v = localStorage.getItem('lp.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+                set(k, v) { try { localStorage.setItem('lp.' + k, JSON.stringify(v)); } catch {} } };
+
+/* ---------- songs in IndexedDB (falls back to memory) ---------- */
+let db = null;
+const idb = () => new Promise(res => { try { const r = indexedDB.open('lyric-prompter', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+const mem = new Map();
+function saveSong(s) { mem.set(s.id, s); if (!db) return; try { db.transaction('songs', 'readwrite').objectStore('songs').put(s); } catch {} }
+function dropSong(id) { mem.delete(id); if (!db) return; try { db.transaction('songs', 'readwrite').objectStore('songs').delete(id); } catch {} }
+const loadAll = () => new Promise(res => { if (!db) return res([]); try { const r = db.transaction('songs').objectStore('songs').getAll();
+  r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch { res([]); } });
+
+/* ---------- lyrics parsing ---------- */
+const isLab = s => /^\[[^\]]*\]$/.test(s.trim()) && !/^\[\d+:\d/.test(s.trim());
+function parseText(txt) {
+  return txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(s => ({ t: null, text: s, lab: isLab(s), words: null }));
+}
+function parseLrc(txt) {
+  const out = []; let title = '';
+  const toS = (m, s) => +m * 60 + +s;
+  for (const raw of txt.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const meta = line.match(/^\[(ti|ar|al|by|re|ve|length|offset):(.*)\]$/i);
+    if (meta) { if (meta[1].toLowerCase() === 'ti') title = meta[2].trim(); continue; }
+    const stamps = []; let rest = line, m;
+    while ((m = rest.match(/^\[(\d+):(\d+(?:\.\d+)?)\]/))) { stamps.push(toS(m[1], m[2])); rest = rest.slice(m[0].length); }
+    if (!stamps.length) { out.push({ t: null, text: line, lab: isLab(line), words: null }); continue; }
+    let words = null, text = rest.trim();
+    if (/<\d+:\d+(?:\.\d+)?>/.test(rest)) {
+      words = []; const re = /<(\d+):(\d+(?:\.\d+)?)>([^<]*)/g; let w;
+      while ((w = re.exec(rest))) { const word = w[3].trim(); if (word) words.push({ w: word, t: toS(w[1], w[2]) }); }
+      text = words.map(x => x.w).join(' ');
+    }
+    for (const t of stamps) out.push({ t, text, lab: isLab(text), words: words && stamps.length === 1 ? words : null });
+  }
+  out.sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
+  return { lines: out, title };
+}
+
+/* ---------- sample, so the page opens mid-use ---------- */
+const SAMPLE = `[ti:Neon Road (sample)]
+[00:01.00][Verse 1]
+[00:01.20]Walking down the midnight road
+[00:04.60]Every light is calling me home
+[00:08.10]I don't need a map tonight
+[00:11.30]I just follow the neon light
+[00:14.40][Chorus]
+[00:15.80]Oh oh, we run, we run
+[00:19.20]Until the morning sun`;
+
+/* ---------- state ---------- */
+let songs = [], song = null, url = null;
+const au = $('au');
+const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false) };
+
+/* a clock that is the audio when there is audio, and its own timer when there isn't */
+const clock = {
+  base: 0, at: 0, run: false,
+  has() { return !!(song && song.audio && au.src); },
+  get t() { return this.has() ? au.currentTime : this.base + (this.run ? (performance.now() - this.at) / 1000 * S.rate : 0); },
+  set t(v) { v = Math.max(0, v); if (this.has()) { au.currentTime = Math.min(v, au.duration || v); } else { this.base = v; this.at = performance.now(); } tick(true); },
+  get playing() { return this.has() ? !au.paused : this.run; },
+  play() { if (this.has()) { au.play().catch(() => {}); } else if (!this.run) { this.at = performance.now(); this.run = true; } loop(); },
+  pause() { if (this.has()) au.pause(); else if (this.run) { this.base = this.t; this.run = false; } tick(true); },
+  toggle() { this.playing ? this.pause() : this.play(); },
+  get dur() { if (this.has() && isFinite(au.duration)) return au.duration; const ts = sung().map(l => l.t); return ts.length ? ts[ts.length - 1] + 8 : 60; }
+};
+const sung = () => (song ? song.lines.filter(l => !l.lab && l.t != null) : []);
+
+function setRate(r) { S.rate = r; store.set('rate', r); if (clock.run) { clock.base = clock.t; clock.at = performance.now(); }
+  au.playbackRate = r; au.preservesPitch = true; au.webkitPreservesPitch = true; $('spd').value = r; $('spdV').textContent = r.toFixed(2) + '×'; }
+
+/* ---------- setup screen ---------- */
+function renderLib() {
+  $('lib').innerHTML = songs.map(s => `<button data-id="${esc(s.id)}" class="${song && s.id === song.id ? 'cur' : ''}">${esc(s.name || 'Untitled')}</button>`).join('') || '<span class="note">No songs yet.</span>';
+}
+function renderSong() {
+  if (!song) return;
+  $('name').value = song.name || '';
+  $('txt').value = song.lines.map(l => l.text).join('\n');
+  renderStatus();
+  renderLines();
+}
+function renderStatus() {
+  const n = song.lines.filter(l => !l.lab).length, timed = sung().length, m = making.get(song.id);
+  $('aStat').innerHTML = (song.audio ? `<b>Audio:</b> ${esc(song.audioName || 'loaded')}` : 'No audio: the prompter runs on its own clock') + ` · <b>${timed}</b> of ${n} lines timed`
+    + (m ? (m.err ? ` · <span style="color:var(--tally)">Lyrics failed: ${esc(m.err)}</span>` : ` · <b style="color:var(--tally)">${esc(m.done ? 'Lyrics ready' : 'Making lyrics… ' + m.pct + '%')}</b>`) : '');
+}
+let syncAt = -1;
+function renderLines() {
+  $('lines').innerHTML = song.lines.map((l, i) => `<div class="ln ${l.lab ? 'lab' : ''} ${i === syncAt ? 'next' : ''} ${!l.lab && l.t == null ? 'untimed' : ''}" data-i="${i}">
+    <button class="t" data-act="seek" style="min-height:36px;padding:0 6px;border:0;background:none;text-align:left">${l.t == null ? (l.lab ? '' : 'no time') : fmt(l.t)}</button>
+    <input class="lt" type="text" value="${esc(l.text)}" aria-label="Line ${i + 1}" enterkeyhint="next" autocomplete="off" spellcheck="true">
+    <span class="nud">${l.lab ? '' : '<button data-act="m">−0.1</button><button data-act="p">+0.1</button><button data-act="now">Now</button>'}<button data-act="ins" aria-label="Add a line below">+</button><button data-act="del" aria-label="Remove this line">✕</button></span></div>`).join('')
+    || '<p class="note">No lyrics yet. Load a .lrc file, or paste them under "Paste or edit lyrics as text", or tap + below.</p><button data-act="ins" data-i="-1">+ Add the first line</button>';
+}
+/* one-step-at-a-time undo for edits to the lines */
+const undoStack = [];
+function snap() { undoStack.push(JSON.stringify(song.lines)); if (undoStack.length > 60) undoStack.shift(); $('undoEdit').disabled = false; }
+$('undoEdit').onclick = () => { const s = undoStack.pop(); if (s) { song.lines = JSON.parse(s); touch(); } $('undoEdit').disabled = !undoStack.length; };
+/* a line's words were changed: keep each word's time when the word count is the same */
+function setText(l, text) {
+  text = text.trim(); l.lab = isLab(text);
+  const ws = text.split(/\s+/).filter(Boolean);
+  l.words = l.words && !l.lab && ws.length === l.words.length ? ws.map((w, k) => ({ w, t: l.words[k].t })) : null;
+  l.text = text;
+}
+$('lines').addEventListener('change', e => { const inp = e.target.closest('.lt'); if (!inp) return;
+  const i = +inp.closest('.ln').dataset.i, l = song.lines[i]; if (inp.value.trim() === l.text) return;
+  snap(); if (!inp.value.trim()) { song.lines.splice(i, 1); } else setText(l, inp.value); touch(); });
+$('lines').addEventListener('keydown', e => { const inp = e.target.closest('.lt'); if (!inp || e.key !== 'Enter') return;
+  e.preventDefault(); const i = +inp.closest('.ln').dataset.i; inp.blur();
+  const nx = document.querySelector(`.ln[data-i="${i + 1}"] .lt`); if (nx) { nx.focus(); nx.select(); } });
+function useSong(s) {
+  if (song !== s) { undoStack.length = 0; $('undoEdit').disabled = true; }
+  song = s; store.set('last', s.id);
+  if (url) URL.revokeObjectURL(url); url = null;
+  au.pause();
+  if (s.audio) { url = URL.createObjectURL(s.audio); au.src = url; } else { au.removeAttribute('src'); au.load(); }
+  clock.base = 0; clock.run = false; setRate(S.rate);
+  renderLib(); renderSong(); buildRail();
+}
+function touch() { if (!song) return; song.lines.forEach(fixLabel); saveSong(song); renderSong(); buildRail(); }
+function fixLabel(l, i, arr) { if (!l.lab) return; const nx = arr.slice(i + 1).find(x => !x.lab && x.t != null); l.t = nx ? Math.max(0, nx.t - 0.05) : null; }
+function newSong(name, lines) { const s = { id: 's' + Date.now().toString(36), name, lines, audio: null, audioName: '' }; songs.push(s); saveSong(s); useSong(s); return s; }
+
+$('lib').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) useSong(songs.find(s => s.id === b.dataset.id)); };
+let delArm = 0;
+$('delSong').onclick = () => { if (!song) return;
+  if (Date.now() - delArm > 3000) { delArm = Date.now(); $('delSong').textContent = 'Tap again to remove'; setTimeout(() => $('delSong').textContent = 'Remove this song', 3000); return; }
+  delArm = 0; $('delSong').textContent = 'Remove this song';
+  dropSong(song.id); songs = songs.filter(s => s !== song); song = null; songs.length ? useSong(songs[0]) : newSong('New song', []); };
+$('name').oninput = e => { song.name = e.target.value; saveSong(song); renderLib(); };
+/* ---------- Add song: one file in; the PC makes the lyrics when it's there ---------- */
+let pcAI = false;                       // true when this page is served by the PC's prompter server
+const making = new Map();               // song id -> { pct, msg, err } while the PC works on it
+const toast = (msg, ms = 4500) => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms); };
+let picked = null, sheetSong = null;
+function openSheet() {
+  picked = null; sheetSong = null; $('addIn').value = ''; $('addLyr').value = '';
+  $('pickStep').hidden = false; $('audioStep').hidden = true; $('workStep').hidden = true;
+  $('addGo').hidden = true; $('addEmpty').hidden = false; $('addCancel').textContent = 'Cancel';
+  $('sheet').hidden = false;
+}
+const closeSheet = () => { $('sheet').hidden = true; };
+$('addSong').onclick = openSheet;
+$('addCancel').onclick = closeSheet;
+$('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
+$('addEmpty').onclick = () => { closeSheet(); newSong('New song', []); };
+const baseName = n => n.replace(/\.[^.]+$/, '');
+$('addIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (ext === 'lyricsong' || ext === 'json') {               // a song file sent from the PC
+    try { await importPack(f); closeSheet(); } catch { toast("That file isn't a Lyric Prompter song."); }
+    return;
+  }
+  if (ext === 'lrc' || ext === 'txt') {                        // timed (or plain) lyrics without audio
+    const txt = await f.text(); const p = /\[\d+:\d+/.test(txt) ? parseLrc(txt) : { lines: parseText(txt), title: '' };
+    closeSheet(); newSong(p.title || baseName(f.name), p.lines); return;
+  }
+  picked = f;
+  $('pickName').innerHTML = `<b>${esc(f.name)}</b> · ${(f.size / 1048576).toFixed(1)} MB`;
+  $('audioStep').hidden = false; $('noPc').hidden = pcAI; $('addEmpty').hidden = true;
+  $('addGo').hidden = false; $('addGo').textContent = pcAI ? 'Make lyrics' : 'Add song';
+};
+$('addGo').onclick = () => {
+  if (!picked) return;
+  const lyr = $('addLyr').value;
+  const s = { id: 's' + Date.now().toString(36), name: baseName(picked.name), lines: parseText(lyr), audio: picked, audioName: picked.name };
+  songs.push(s); saveSong(s); useSong(s);
+  if (!pcAI) { closeSheet(); return; }
+  sheetSong = s.id; makeLyrics(s, lyr);
+};
+/* progress: upload 0-5%, read 5-10%, model 10-20%, listening 20-95%, matching 95-100% */
+const STAGE = { upload: [0, 5], reading: [5, 10], loading: [10, 20], listening: [20, 95], matching: [95, 99], done: [100, 100] };
+function showWork(s) {
+  const m = making.get(s.id); if (!m) return;
+  if (sheetSong === s.id && !$('sheet').hidden) {
+    $('pickStep').hidden = true; $('workStep').hidden = false; $('addGo').hidden = true; $('addEmpty').hidden = true;
+    $('progName').innerHTML = `<b>${esc(s.name)}</b>`;
+    $('progBar').classList.toggle('busy', m.busy && !m.err);
+    $('progBar').style.width = m.pct + '%';
+    $('progBar').style.background = m.err ? '#7c838c' : '';
+    $('progMsg').textContent = m.err ? 'Something went wrong: ' + m.err : m.msg;
+    $('addCancel').textContent = m.done || m.err ? 'Close' : 'Hide';
+  }
+  if (song && song.id === s.id) renderStatus();
+}
+async function makeLyrics(s, lyrics) {
+  const m = { pct: 2, msg: 'Sending the song to the PC…', busy: false }; making.set(s.id, m); showWork(s);
+  try {
+    const hdr = {}; if (lyrics.trim()) hdr['X-Lyrics'] = btoa(unescape(encodeURIComponent(lyrics)));
+    const r = await fetch('api/analyze?name=' + encodeURIComponent(s.audioName || 'song'), { method: 'POST', body: s.audio, headers: hdr });
+    const { job, error } = await r.json(); if (!job) throw new Error(error || 'The PC refused the song.');
+    for (;;) {
+      await new Promise(res => setTimeout(res, 500));
+      const j = await (await fetch('api/job/' + job)).json();
+      if (j.state === 'error') throw new Error(j.error || 'unknown error');
+      const [a, b] = STAGE[j.stage] || [2, 5];
+      m.pct = Math.round(a + (b - a) * (j.progress || 0));
+      m.busy = j.stage === 'loading' || j.state === 'waiting';
+      m.msg = j.stage === 'listening' ? `Listening to the vocals… ${Math.round((j.progress || 0) * 100)}%` : (j.message || '');
+      if (j.state === 'done') {
+        const p = parseLrc(j.lrc); s.lines = p.lines; s.lines.forEach(fixLabel); saveSong(s);
+        m.pct = 100; m.busy = false; m.done = true; m.msg = 'Done. ' + (j.summary || '');
+        showWork(s); if (song && song.id === s.id) { renderSong(); buildRail(); }
+        toast(`Lyrics ready for “${s.name}”. ${j.summary || ''}`);
+        setTimeout(() => { making.delete(s.id); if (song && song.id === s.id) renderStatus(); }, 1500);
+        return;
+      }
+      showWork(s);
+    }
+  } catch (e) { m.err = e.message || String(e); m.busy = false; showWork(s); }
+}
+$('remake').onclick = () => { if (!song) return;
+  if (!song.audio) return toast('This song has no audio to listen to. Add it again with its audio file.');
+  if (making.has(song.id) && !making.get(song.id).err) return toast('Already making lyrics for this song.');
+  const lyr = song.lines.map(l => l.text).filter(Boolean).join('\n'); snap();
+  sheetSong = song.id; $('sheet').hidden = false; makeLyrics(song, lyr); };
+
+/* ---------- Send to iPad: one file holding the song and its lyrics ---------- */
+const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+$('sendPad').onclick = async () => { if (!song) return;
+  const pack = { app: 'lyric-prompter', v: 1, name: song.name, lines: song.lines, audioName: song.audioName || '',
+                 audio: song.audio ? await blobToDataUrl(song.audio) : null };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(pack)], { type: 'application/json' }));
+  a.download = (song.name || 'song').replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.lyricsong';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Saved ' + a.download + ' (check your Downloads folder).');
+};
+async function importPack(f) {
+  const p = JSON.parse(await f.text());
+  if (p.app !== 'lyric-prompter' || !Array.isArray(p.lines)) throw new Error('not a song');
+  let audio = null;
+  if (p.audio) { const r = await fetch(p.audio); audio = await r.blob(); }
+  const s = { id: 's' + Date.now().toString(36), name: String(p.name || baseName(f.name)), audioName: String(p.audioName || ''), audio,
+    lines: p.lines.map(l => ({ t: typeof l.t === 'number' ? l.t : null, text: String(l.text || ''), lab: !!l.lab,
+      words: Array.isArray(l.words) ? l.words.map(w => ({ w: String(w.w), t: +w.t })) : null })) };
+  songs.push(s); saveSong(s); useSong(s); toast(`Added “${s.name}”.`);
+}
+// same number of lines as before: each line keeps its time (only the words change)
+$('useTxt').onclick = () => { const nl = parseText($('txt').value); snap();
+  if (nl.length === song.lines.length) song.lines.forEach((l, i) => { l.t = nl[i].lab ? l.t : (l.t ?? null); setText(l, nl[i].text); });
+  else song.lines = nl;
+  touch(); };
+$('lines').onclick = e => { const b = e.target.closest('button[data-act]'); if (!b) return;
+  const row = b.closest('.ln'), i = row ? +row.dataset.i : -1, l = song.lines[i];
+  const a = b.dataset.act;
+  if (a === 'seek') { if (l.t != null) clock.t = l.t; return; }
+  snap();
+  if (a === 'ins') { song.lines.splice(i + 1, 0, { t: null, text: '', lab: false, words: null }); touch();
+    const n = document.querySelector(`.ln[data-i="${i + 1}"] .lt`); if (n) n.focus(); return; }
+  if (a === 'del') { song.lines.splice(i, 1); touch(); return; }
+  const old = l.t;
+  if (a === 'now') l.t = +clock.t.toFixed(2); else if (l.t != null) l.t = Math.max(0, +(l.t + (a === 'p' ? 0.1 : -0.1)).toFixed(2));
+  if (l.words && old != null && l.t != null) { const d = l.t - old; l.words.forEach(w => w.t = Math.max(0, w.t + d)); }
+  touch(); };
+$('pv').onclick = () => clock.toggle();
+
+/* tap sync */
+const nextSyncLine = from => { for (let i = from; i < song.lines.length; i++) if (!song.lines[i].lab) return i; return -1; };
+const syncStack = [];
+$('syncBtn').onclick = () => { if (!song || !song.lines.length) return; $('syncBox').style.display = 'block'; syncStack.length = 0;
+  syncAt = nextSyncLine(0); clock.t = 0; renderLines(); };
+$('tapBtn').onclick = () => { if (syncAt < 0) return; if (!clock.playing) clock.play();
+  const l = song.lines[syncAt]; syncStack.push([syncAt, l.t, l.words]);
+  l.t = Math.max(0, +(clock.t - 0.15).toFixed(2)); l.words = null;      // 0.15s for the tap's reaction time
+  syncAt = nextSyncLine(syncAt + 1); touch(); if (syncAt < 0) { $('tapBtn').textContent = 'All lines timed'; }
+  const r = document.querySelector('.ln.next'); if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+$('undoTap').onclick = () => { const u = syncStack.pop(); if (!u) return; const l = song.lines[u[0]]; l.t = u[1]; l.words = u[2]; syncAt = u[0];
+  $('tapBtn').textContent = 'Tap: line starts'; clock.t = Math.max(0, clock.t - 3); touch(); };
+$('endSync').onclick = () => { $('syncBox').style.display = 'none'; syncAt = -1; clock.pause(); renderLines(); };
+
+/* ---------- stage ---------- */
+let rows = [], marks = [];
+function buildRail() {
+  if (!song) return;
+  const ls = song.lines.filter(l => l.t != null || l.lab);
+  const ordered = song.lines;
+  rows = ordered.map((l, i) => ({ l, i }));
+  $('rail').innerHTML = ordered.map((l, i) => l.lab ? `<div class="L lab" data-i="${i}">${esc(l.text.replace(/^\[|\]$/g, ''))}</div>`
+    : `<div class="L" data-i="${i}">${(l.words ? l.words.map(w => w.w) : l.text.split(/\s+/)).map((w, k) => `<span class="w" data-k="${k}">${esc(w)}</span>`).join(' ')}</div>`).join('');
+  const d = clock.dur;
+  $('scrub').querySelectorAll('i').forEach(x => x.remove());
+  $('scrub').insertAdjacentHTML('beforeend', sung().map(l => `<i style="left:${(l.t / d * 100).toFixed(2)}%"></i>`).join(''));
+  last = -2; tick(true);
+}
+/* word start times for a line: its own, or spread evenly to the next line */
+function wordTimes(i) {
+  const l = song.lines[i]; if (l.words) return l.words.map(w => w.t);
+  const n = l.text.split(/\s+/).length, nx = song.lines.slice(i + 1).find(x => !x.lab && x.t != null);
+  const span = Math.min(nx ? nx.t - l.t : 4, 0.42 * n + 0.8);
+  return Array.from({ length: n }, (_, k) => l.t + span * k / n);
+}
+let last = -2;
+function currentIndex(t) { let cur = -1; song.lines.forEach((l, i) => { if (!l.lab && l.t != null && l.t <= t) cur = i; }); return cur; }
+function tick(force) {
+  if (!song) return;
+  const t = clock.t, d = clock.dur;
+  $('clock').textContent = fmt(t) + ' / ' + fmt(d);
+  $('sfill').style.width = Math.min(100, t / d * 100) + '%';
+  $('pvT').textContent = fmt(t);
+  $('play').textContent = clock.playing ? 'Pause' : 'Play';
+  if (!$('stage').classList.contains('show')) return;
+  const cur = currentIndex(t + S.lead);
+  const els = $('rail').children;
+  if (cur !== last || force) {
+    last = cur;
+    let soon = 0;
+    for (let i = 0; i < els.length; i++) {
+      const e = els[i], lab = song.lines[i].lab;
+      e.classList.toggle('now', i === cur); e.classList.toggle('past', i < cur && !lab);
+      const isSoon = i > cur && !lab && soon < 2; if (isSoon) soon++; e.classList.toggle('soon', isSoon);
+      if (i !== cur) e.querySelectorAll('.w.sung').forEach(w => w.classList.remove('sung'));
+    }
+    // keep the live line at 34% of the screen (the first label sits above it when there is one)
+    const target = cur >= 0 ? els[cur] : els[0];
+    if (target) { const y = window.innerHeight * 0.34 - target.offsetTop; $('rail').style.transform = `translateY(${y}px)`; }
+  }
+  if (cur >= 0) {
+    const ws = wordTimes(cur), spans = els[cur].querySelectorAll('.w');
+    spans.forEach((s, k) => s.classList.toggle('sung', ws[k] <= t));
+  }
+  // instrumental gap: count down to the next line
+  const nx = song.lines.find(l => !l.lab && l.t != null && l.t > t + S.lead);
+  const curL = cur >= 0 ? song.lines[cur] : null;
+  const curEnd = curL ? (wordTimes(cur).pop() + 1.2) : -1;
+  const wait = nx ? nx.t - t : 0;
+  const show = nx && wait > 3 && t > curEnd;
+  $('gap').style.display = show ? 'block' : 'none';
+  if (show) $('gapN').textContent = Math.ceil(wait);
+}
+let raf = 0;
+function loop() { cancelAnimationFrame(raf); const f = () => { tick(false); if (clock.playing) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); }
+// backup beat in case the browser slows animation frames; also stops the own clock at the song's end
+setInterval(() => { if (!clock.playing) return; if (!clock.has() && clock.t >= clock.dur) { clock.pause(); return; } tick(false); }, 250);
+au.onplay = loop; au.onpause = () => tick(true); au.onended = () => tick(true); au.onseeked = () => tick(true); au.onloadedmetadata = buildRail;
+
+function jump(t, run) { clock.t = t; if (run && !clock.playing) clock.play(); }
+function lineStart(i) { return Math.max(0, song.lines[i].t - S.pre); }
+$('m5').onclick = () => jump(clock.t - 5);
+$('m10').onclick = () => jump(clock.t - 10);
+$('p5').onclick = () => jump(clock.t + 5);
+$('rline').onclick = () => { const c = currentIndex(clock.t + S.lead); if (c >= 0) jump(lineStart(c), true); };
+$('nline').onclick = () => { const c = currentIndex(clock.t + S.lead); const n = song.lines.findIndex((l, i) => i > c && !l.lab && l.t != null); if (n >= 0) jump(Math.max(0, song.lines[n].t - S.lead - 0.05)); };
+$('play').onclick = () => clock.toggle();
+$('rail').onclick = e => { const r = e.target.closest('.L'); if (!r || performance.now() < swallow) return; const i = +r.dataset.i, l = song.lines[i];
+  const tgt = l.lab ? song.lines.slice(i + 1).find(x => !x.lab && x.t != null) : l; if (tgt && tgt.t != null) jump(Math.max(0, tgt.t - S.pre), true); };
+
+/* scrubber */
+const scrubTo = e => { const r = $('scrub').getBoundingClientRect(); clock.t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * clock.dur; };
+$('scrub').onpointerdown = e => { $('scrub').setPointerCapture(e.pointerId); scrubTo(e); $('scrub').onpointermove = scrubTo; };
+$('scrub').onpointerup = () => { $('scrub').onpointermove = null; };
+
+/* settings */
+const applyFs = () => { document.documentElement.style.setProperty('--fs', S.fs + 'px'); store.set('fs', S.fs); last = -2; requestAnimationFrame(() => tick(true)); };
+$('fsUp').onclick = () => { S.fs = Math.min(200, Math.round(S.fs * 1.12)); applyFs(); };
+$('fsDn').onclick = () => { S.fs = Math.max(22, Math.round(S.fs / 1.12)); applyFs(); };
+$('spd').oninput = e => setRate(+e.target.value);
+$('lead').oninput = e => { S.lead = +e.target.value; store.set('lead', S.lead); $('leadV').textContent = S.lead.toFixed(1) + 's'; tick(true); };
+$('pre').oninput = e => { S.pre = +e.target.value; store.set('pre', S.pre); $('preV').textContent = S.pre + 's'; };
+$('mir').onclick = () => { S.mirror = !S.mirror; store.set('mirror', S.mirror); $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror); };
+
+/* dock auto-hides while playing; a tap brings it back */
+let dockShown = true, hideT = 0, swallow = 0;   // the tap that wakes the dock doesn't also jump to a line
+function showDock() { dockShown = true; $('dock').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if (clock.playing) { dockShown = false; $('dock').classList.add('hide'); } }, 4000); }
+$('stage').addEventListener('pointerdown', e => { const was = dockShown; showDock(); if (!was) { swallow = performance.now() + 600; e.stopPropagation(); e.preventDefault(); } }, true);
+
+$('perform').onclick = async () => { $('stage').classList.add('show'); $('setup').style.display = 'none'; $('syncBox').style.display = 'none'; syncAt = -1;
+  try { await document.documentElement.requestFullscreen?.(); } catch {} buildRail(); showDock(); };
+$('back').onclick = () => { clock.pause(); $('stage').classList.remove('show'); $('setup').style.display = ''; try { document.fullscreenElement && document.exitFullscreen(); } catch {} renderSong(); };
+
+/* keyboard and Bluetooth page-turn pedals */
+document.addEventListener('keydown', e => {
+  if (!$('stage').classList.contains('show') || e.target.closest('input,textarea')) return;
+  const k = e.key; let used = true;
+  if (k === ' ' || k === 'k') clock.toggle();
+  else if (k === 'ArrowLeft') jump(clock.t - (e.shiftKey ? 10 : 5));
+  else if (k === 'ArrowRight') jump(clock.t + 5);
+  else if (k === 'ArrowUp' || k === 'PageUp') $('rline').click();
+  else if (k === 'ArrowDown' || k === 'PageDown') $('nline').click();
+  else used = false;
+  if (used) { e.preventDefault(); showDock(); }
+});
+addEventListener('resize', () => { last = -2; tick(true); });
+
+/* offline: the service worker keeps a copy of the app; persistent storage keeps the songs from being cleared */
+const offMsg = (ok, extra) => { $('off').innerHTML = ok ? '<b style="color:var(--ink)">Ready offline.</b> ' + (extra || '') : esc(extra || 'Offline mode is not available in this browser.'); };
+(async () => {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const tip = standalone ? 'Songs stay on this iPad.' : 'On iPad: Share → Add to Home Screen, then open it from that icon (songs added here in Safari stay in Safari).';
+  if (!('serviceWorker' in navigator)) return offMsg(false);
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    offMsg(true, tip);
+  } catch { offMsg(false, 'Offline mode needs the app to be opened from its web address.'); }
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
+})();
+
+/* is the PC's prompter server behind this page? Then Add song can make lyrics */
+(async () => {
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2000);
+    const r = await fetch('api/ping', { signal: ctl.signal, cache: 'no-store' });
+    pcAI = r.ok && (await r.json()).ok === true;
+  } catch { pcAI = false; }
+  document.body.classList.toggle('has-pc', pcAI);
+  $('intro').textContent = pcAI
+    ? 'Add a song and the PC writes its lyrics in time with it. Check them, then Send to iPad.'
+    : 'Add a song file from the PC (.lyricsong), check the lyrics, then hand the iPad to the artist.';
+})();
+
+/* start */
+$('spd').value = S.rate; $('spdV').textContent = S.rate.toFixed(2) + '×';
+$('lead').value = S.lead; $('leadV').textContent = S.lead.toFixed(1) + 's';
+$('pre').value = S.pre; $('preV').textContent = S.pre + 's';
+$('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror);
+applyFs();
+(async () => {
+  db = await idb(); songs = await loadAll();
+  if (!songs.length) { const p = parseLrc(SAMPLE); newSong(p.title, p.lines); return; }
+  songs.forEach(s => mem.set(s.id, s));
+  useSong(songs.find(s => s.id === store.get('last')) || songs[0]);
+})();
+}
+</script>
+</body>
+</html>
