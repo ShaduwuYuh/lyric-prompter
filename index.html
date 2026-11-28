@@ -266,8 +266,8 @@ html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w
   <div class="row acts"><button id="addSong">Add song</button><button id="syncPill" class="pill" data-state="off">Sync off</button><button id="perform">Go to stage</button></div>
 </div></header>
 <main class="wrap">
-  <p class="sub" id="intro">Add a song, check the lyrics, then hand the iPad to the artist.</p>
-  <p class="status" id="off" style="margin:-10px 0 20px">Checking offline mode…</p>
+  <p class="sub" id="intro" hidden>Add a song, check the lyrics, then hand the iPad to the artist.</p>
+  <p class="status" id="off" style="margin:-10px 0 20px" hidden>Checking offline mode…</p>
 
   <section class="card">
     <h2>Library</h2>
@@ -1199,7 +1199,8 @@ document.addEventListener('keydown', e => {
 addEventListener('resize', () => { last = -2; tick(true); });
 
 /* offline: the service worker keeps a copy of the app; persistent storage keeps the songs from being cleared */
-const offMsg = (ok, extra) => { $('off').innerHTML = ok ? '<b style="color:var(--ink)">Ready offline.</b> ' + (extra || '') : esc(extra || 'Offline mode is not available in this browser.'); };
+// owner: no subtext when all is well - the line only shows if offline mode is not working
+const offMsg = (ok, extra) => { $('off').hidden = ok; $('off').innerHTML = ok ? '<b style="color:var(--ink)">Ready offline.</b> ' + (extra || '') : esc(extra || 'Offline mode is not available in this browser.'); };
 (async () => {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const tip = standalone ? 'Songs stay on this iPad.' : 'On iPad: Share → Add to Home Screen, then open it from that icon (songs added here in Safari stay in Safari).';
