@@ -130,14 +130,15 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
   will-change:opacity,filter;transition:color .25s,opacity .5s cubic-bezier(.25,.8,.25,1),filter .5s cubic-bezier(.25,.8,.25,1)}
 #stage.mo-focus .L.lab{color:var(--tally)}
 #stage.mo-focus .L.now{opacity:1;filter:none}
+#stage.mo-focus .L.up{filter:none}
 /* Fade: one slow glide of the column; lines only cross-fade (no slide, no restart of the coming line) so the eye can rest */
 #stage.mo-fade #rail{transition:transform .8s cubic-bezier(.45,0,.2,1)}
-#stage.mo-fade .L{opacity:0;transform:none;will-change:opacity,filter;
-  transition:color .4s,opacity .8s cubic-bezier(.45,0,.2,1),filter .8s cubic-bezier(.45,0,.2,1)}
+#stage.mo-fade .L{opacity:0;transform:none;filter:none!important;will-change:opacity;
+  transition:color .4s,opacity .8s cubic-bezier(.45,0,.2,1)}
 #stage.mo-fade .L.soon{opacity:calc(1.05 - var(--r,1) * .33)}
 #stage.mo-fade .L.lab{opacity:calc(.9 - var(--a,0) * .4)}
-#stage.mo-fade .L.past{opacity:0;filter:blur(3px)}
-#stage.mo-fade .L.now{opacity:1;filter:none}
+#stage.mo-fade .L.past{opacity:0}
+#stage.mo-fade .L.now{opacity:1}
 /* smooth fill: the colour sweeps across each word (--p = 0..1, set by tick()) */
 /* the letters are hidden with text-fill (not colour) and the colour is held at the highlight, so when the line is done the word
    starts from the highlight and fades to white - no blink */
@@ -899,9 +900,11 @@ function tick(force) {
       const e = els[i], lab = song.lines[i].lab, lit = i === cur || i === sing;
       const wasLit = e.classList.contains('now');
       e.classList.toggle('now', lit); e.classList.toggle('past', !lit && i < cur && !lab);
-      const isSoon = i > cur && !lab && soon < 2; if (isSoon) { soon++; e.style.setProperty('--r', soon); } e.classList.toggle('soon', isSoon);
+      const isSoon = i > cur && !lab && soon < 2; if (isSoon) { soon++; e.style.setProperty('--r', soon); } e.classList.toggle('soon', isSoon); e.classList.toggle('up', isSoon && soon === 1);
       e.style.setProperty('--a', lit ? 0 : Math.min(4, Math.abs(i - base)));
-      if (!lit && wasLit) e.querySelectorAll('.w').forEach(w => { w.classList.remove('sung'); w.style.removeProperty('--p'); });
+      // a line that's done drops its colour - except in Fade, where it fades out as it was (resetting it flashed it white first)
+      const keep = S.motion === 'fade' && i < cur;
+      if (!lit && !keep && e.querySelector('.w.sung')) e.querySelectorAll('.w').forEach(w => { w.classList.remove('sung'); w.style.removeProperty('--p'); });
     }
     if (!moved) { /* only the sung line caught up: no need to scroll */ }
     else {
