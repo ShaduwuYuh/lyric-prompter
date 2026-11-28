@@ -107,11 +107,13 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
 /* Look: Scroll (classic) / Fade / Focus. --a = how many lines away from the line on show (0-4), set by tick() */
 .L{transition:color .25s,opacity .55s ease,transform .55s cubic-bezier(.2,.7,.2,1),filter .55s ease;transform-origin:left center}
 #stage[data-al=center] .L{transform-origin:center}#stage[data-al=right] .L{transform-origin:right center}
-#stage.mo-focus #rail{transition-duration:.45s}
-#stage.mo-focus .L{color:var(--ink);opacity:calc(1 - var(--a,0) * .22);transform:scale(calc(1 - var(--a,0) * .06));filter:blur(calc(var(--a,0) * .55px))}
-#stage.mo-focus .L.past{opacity:calc(.5 - var(--a,0) * .12)}
+/* Focus: every line white; the lines around the sung one only soften with distance (no size change, so nothing jumps).
+   Lines get their own GPU layer and move on the same clock as the column, so the change of line glides. */
+#stage.mo-focus #rail{transition:transform .5s cubic-bezier(.25,.8,.25,1)}
+#stage.mo-focus .L{color:var(--ink);transform:none;opacity:calc(1 - var(--a,0) * .1);filter:blur(calc(var(--a,0) * .7px));
+  will-change:opacity,filter;transition:color .25s,opacity .5s cubic-bezier(.25,.8,.25,1),filter .5s cubic-bezier(.25,.8,.25,1)}
 #stage.mo-focus .L.lab{color:var(--tally)}
-#stage.mo-focus .L.now{opacity:1;transform:none;filter:none}
+#stage.mo-focus .L.now{opacity:1;filter:none}
 #stage.mo-fade .L{opacity:0;transform:translateY(.2em)}
 #stage.mo-fade .L.soon{opacity:calc(1.05 - var(--r,1) * .33);transform:none}
 #stage.mo-fade .L.lab{opacity:calc(.9 - var(--a,0) * .4);transform:none}
@@ -404,7 +406,7 @@ let songs = [], song = null, url = null;
 const au = $('au');
 const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false), align: store.get('align', 'left'),
             hl: store.get('hl', '#ff4d3d'), ul: store.get('ul', false),
-            motion: store.get('motion', 'focus'), fill: store.get('fill', true), caps: store.get('caps', false) };
+            motion: store.get('motion', 'focus'), fill: store.get('fill', false), caps: store.get('caps', false) };
 
 /* a clock that is the audio when there is audio, and its own timer when there isn't */
 const clock = {
