@@ -36,7 +36,7 @@ button.on{border-color:var(--tally);color:var(--tally)}
 .lg-ksg{justify-self:start;width:clamp(84px,17vw,146px)}
 .lg-eye{justify-self:center;height:clamp(64px,11vw,96px)!important;width:auto}
 .lg-lp{justify-self:end;height:clamp(40px,7vw,62px)!important;width:auto}
-#perform{font-weight:700;color:var(--tally)}
+#perform{font-weight:700;color:#fff}
 /* Soft depth (Neumorphism, as in Aurora): controls are made of the surface - raised (light upper-left, dark lower-right),
    sunk in when pressed or on; fields are sunk in. Main red buttons keep their fill and take the depth as a drop shadow. */
 :root{--softHi:rgba(255,255,255,.06);--softLo:rgba(0,0,0,.55);
@@ -44,7 +44,7 @@ button.on{border-color:var(--tally);color:var(--tally)}
 button{border-color:transparent!important;background:#15171b;box-shadow:var(--softUp);transition:box-shadow .15s,color .15s,background .15s}
 button:hover{background:#181b20}
 button:active,button.on,button[aria-pressed=true],.lib button.cur{box-shadow:var(--softIn)}
-.lib button.cur{color:#fff;background:#121418}
+.lib button.cur{color:var(--tally);background:#121418}
 button.go{box-shadow:none;filter:drop-shadow(-1px -1px 2px var(--softHi)) drop-shadow(3px 3px 5px var(--softLo))}
 button.go:active{filter:none;transform:translateY(1px)}
 button:disabled{box-shadow:none}
@@ -200,7 +200,8 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
 @font-face{font-family:"KSG Color";src:url(fonts/KSG2-ColorBold.ttf) format("truetype");font-weight:100 900;font-style:normal;font-display:block}
 :root{--sys:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
 body{font-family:"KSG Bold",var(--sys);font-synthesis:none}
-.brand{font-size:30px;letter-spacing:0;color:var(--tally)}
+.brand{font-size:33px;letter-spacing:0;color:var(--tally);text-transform:uppercase}
+#intro{font-size:14px;margin:0 0 2px}#off{font-size:13px;margin:0 0 20px!important}
 /* owner: grey helper text and the lyrics themselves read easier in the normal font; times, headings and buttons stay KSG */
 .sub,.note,.status,#progMsg,.lt,textarea{font-family:var(--sys)}
 .ln button[data-act=ins],.ln button[data-act=del]{font-family:var(--sys);font-size:18px}
