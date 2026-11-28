@@ -102,7 +102,22 @@ textarea{width:100%;min-height:180px;padding:12px;border-radius:12px;border:1px 
 .L{font-size:var(--fs);line-height:1.14;font-weight:700;color:var(--faint);padding:.18em 0;text-wrap:balance;transition:color .25s}
 .L.now{color:var(--ink)}.L.soon{color:var(--dim)}.L.past{color:#2b2f35}
 .L.lab{font-size:calc(var(--fs)*.36);color:var(--tally);font-weight:700;padding-top:.8em;letter-spacing:.02em}
-.L .w.sung{color:var(--tally)}
+.L .w.sung{color:var(--hl,var(--tally))}
+#stage.hl-none .L .w.sung{color:inherit}
+#stage.hl-ul .L .w.sung{text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.14em;text-decoration-color:var(--hl,var(--tally))}
+#stage.hl-ul.hl-none .L .w.sung{text-decoration-color:currentColor}
+.sw{width:34px;min-width:34px!important;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid transparent}
+.sw.on{border-color:var(--ink)}
+.sw.none{background:conic-gradient(from 45deg,#2a2e34 0 25%,#151719 0 50%,#2a2e34 0 75%,#151719 0)!important;font-size:0}
+input[type=color].sw{-webkit-appearance:none;appearance:none;background:none;cursor:pointer}
+input[type=color].sw::-webkit-color-swatch-wrapper{padding:0}input[type=color].sw::-webkit-color-swatch{border:none;border-radius:50%}
+/* In / Out loop */
+#loopBand{position:absolute;top:8px;height:12px;border-radius:3px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);display:none;pointer-events:none}
+#loopBand.on{background:rgba(255,77,61,.22);border-color:var(--tally)}
+.L{position:relative}
+.L.inloop::before{content:"";position:absolute;left:calc(-1 * min(3vw,22px));top:.28em;bottom:.28em;width:4px;border-radius:2px;background:rgba(255,255,255,.22)}
+#stage.looping .L.inloop::before{background:var(--tally)}
+#loopTag{font-size:14px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
 #gap{position:absolute;left:max(5vw,16px);right:max(5vw,16px);top:calc(var(--sat) + 18px);font-size:22px;color:var(--dim);display:none}
 #stage[data-al=center] .L,#stage[data-al=center] #gap{text-align:center}
 #stage[data-al=right] .L,#stage[data-al=right] #gap{text-align:right}
@@ -246,7 +261,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
   <div id="view"><div id="col"><div id="rail"></div></div></div>
   <div id="gap">Next line in <b id="gapN">0</b></div>
   <div id="dock">
-    <div id="scrub"><div class="bar"></div><div class="fill" id="sfill"></div></div>
+    <div id="scrub"><div class="bar"></div><div id="loopBand"></div><div class="fill" id="sfill"></div></div>
     <div class="ctl">
       <button id="back">Setup</button>
       <button id="m10" aria-label="Back 10 seconds">−10s</button>
@@ -254,6 +269,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <button id="rline" aria-label="Restart this line">⟲ Line</button>
       <button class="go play" id="play">Play</button>
       <button id="nline" aria-label="Next line">Line ⟶</button>
+      <div class="grp" role="group" aria-label="Replay bars"><button id="inB" aria-label="Loop starts at this line">In</button><button id="outB" aria-label="Loop ends after this line">Out</button><button id="loopB" aria-pressed="false">Loop</button><button id="clrB" aria-label="Clear the loop">✕</button><span id="loopTag"></span></div>
       <button id="p5" aria-label="Forward 5 seconds">+5s</button>
       <span id="clock">0:00</span>
       <div class="grp"><span>Speed</span><input type="range" id="spd" min="0.5" max="1.5" step="0.05" value="1"><span id="spdV">1.00×</span></div>
@@ -261,6 +277,16 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <div class="grp"><span>Early</span><input type="range" id="lead" min="0" max="1.5" step="0.1" value="0.4"><span id="leadV">0.4s</span></div>
       <div class="grp"><span>Run-up</span><input type="range" id="pre" min="0" max="6" step="0.5" value="2"><span id="preV">2s</span></div>
       <div class="grp" role="group" aria-label="Line position"><span>Align</span><button class="al" data-al="left" aria-label="Lyrics on the left">Left</button><button class="al" data-al="center" aria-label="Lyrics centred">Center</button><button class="al" data-al="right" aria-label="Lyrics on the right">Right</button></div>
+      <div class="grp" role="group" aria-label="Highlight"><span>Highlight</span>
+        <button class="sw" data-hl="#ff4d3d" style="background:#ff4d3d" aria-label="Red"></button>
+        <button class="sw" data-hl="#ffd23f" style="background:#ffd23f" aria-label="Yellow"></button>
+        <button class="sw" data-hl="#3ddcff" style="background:#3ddcff" aria-label="Blue"></button>
+        <button class="sw" data-hl="#7dff6b" style="background:#7dff6b" aria-label="Green"></button>
+        <button class="sw" data-hl="#ff5bd1" style="background:#ff5bd1" aria-label="Pink"></button>
+        <input type="color" class="sw" id="hlPick" value="#ffffff" aria-label="Pick any colour">
+        <button class="sw none" data-hl="none" aria-label="No colour">No colour</button>
+        <button id="ulB" aria-pressed="false">Underline</button>
+      </div>
       <button id="mir">Mirror</button>
     </div>
   </div>
@@ -328,7 +354,8 @@ const SAMPLE = `[ti:Neon Road (sample)]
 /* ---------- state ---------- */
 let songs = [], song = null, url = null;
 const au = $('au');
-const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false), align: store.get('align', 'left') };
+const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false), align: store.get('align', 'left'),
+            hl: store.get('hl', '#ff4d3d'), ul: store.get('ul', false) };
 
 /* a clock that is the audio when there is audio, and its own timer when there isn't */
 const clock = {
@@ -390,7 +417,7 @@ $('lines').addEventListener('keydown', e => { const inp = e.target.closest('.lt'
   e.preventDefault(); const i = +inp.closest('.ln').dataset.i; inp.blur();
   const nx = document.querySelector(`.ln[data-i="${i + 1}"] .lt`); if (nx) { nx.focus(); nx.select(); } });
 function useSong(s) {
-  if (song !== s) { undoStack.length = 0; $('undoEdit').disabled = true; }
+  if (song !== s) { undoStack.length = 0; $('undoEdit').disabled = true; R.a = R.b = null; R.on = false; }
   song = s; store.set('last', s.id);
   if (url) URL.revokeObjectURL(url); url = null;
   au.pause();
@@ -592,6 +619,7 @@ function buildRail() {
   const d = clock.dur;
   $('scrub').querySelectorAll('i').forEach(x => x.remove());
   $('scrub').insertAdjacentHTML('beforeend', sung().map(l => `<i style="left:${(l.t / d * 100).toFixed(2)}%"></i>`).join(''));
+  if (typeof loopPaint === 'function') loopPaint();
   last = -2; tick(true);
 }
 /* word start times for a line: its own, or spread evenly to the next line */
@@ -611,6 +639,7 @@ function tick(force) {
   $('pvT').textContent = fmt(t);
   $('play').textContent = clock.playing ? 'Pause' : 'Play';
   if (!$('stage').classList.contains('show')) return;
+  if (loopCheck(t)) return;
   const cur = currentIndex(t + S.lead);
   const els = $('rail').children;
   if (cur !== last || force) {
@@ -643,7 +672,8 @@ let raf = 0;
 function loop() { cancelAnimationFrame(raf); const f = () => { tick(false); if (clock.playing) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); }
 // backup beat in case the browser slows animation frames; also stops the own clock at the song's end
 setInterval(() => { if (!clock.playing) return; if (!clock.has() && clock.t >= clock.dur) { clock.pause(); return; } tick(false); }, 250);
-au.onplay = loop; au.onpause = () => tick(true); au.onended = () => tick(true); au.onseeked = () => tick(true); au.onloadedmetadata = buildRail;
+au.onplay = loop; au.onpause = () => tick(true);
+au.onended = () => { if (R.on && R.a != null && R.b != null) { jump(Math.max(0, R.a - S.pre), true); return; } tick(true); };   // a loop that ends at the song's end au.onseeked = () => tick(true); au.onloadedmetadata = buildRail;
 
 function jump(t, run) { clock.t = t; if (run && !clock.playing) clock.play(); }
 function lineStart(i) { return Math.max(0, song.lines[i].t - S.pre); }
@@ -671,6 +701,54 @@ $('pre').oninput = e => { S.pre = +e.target.value; store.set('pre', S.pre); $('p
 function setAlign(a) { S.align = ['left', 'center', 'right'].includes(a) ? a : 'left'; store.set('align', S.align); $('stage').dataset.al = S.align;
   document.querySelectorAll('.al').forEach(b => { const on = b.dataset.al === S.align; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 document.querySelectorAll('.al').forEach(b => b.onclick = () => setAlign(b.dataset.al));
+
+/* highlight for sung words: any colour or none, with or without an underline (remembered per device) */
+function setHl(c, ul) {
+  if (c !== undefined) { S.hl = c === 'none' || /^#[0-9a-f]{6}$/i.test(c) ? c : '#ff4d3d'; store.set('hl', S.hl); }
+  if (ul !== undefined) { S.ul = !!ul; store.set('ul', S.ul); }
+  const st = $('stage'); st.classList.toggle('hl-none', S.hl === 'none'); st.classList.toggle('hl-ul', S.ul);
+  if (S.hl !== 'none') st.style.setProperty('--hl', S.hl);
+  let matched = false;
+  document.querySelectorAll('.sw[data-hl]').forEach(b => { const on = b.dataset.hl.toLowerCase() === S.hl.toLowerCase(); matched ||= on; b.classList.toggle('on', on); });
+  $('hlPick').classList.toggle('on', !matched); if (!matched && S.hl !== 'none') $('hlPick').value = S.hl;
+  $('ulB').classList.toggle('on', S.ul); $('ulB').setAttribute('aria-pressed', String(S.ul));
+}
+document.querySelectorAll('.sw[data-hl]').forEach(b => b.onclick = () => setHl(b.dataset.hl));
+$('hlPick').oninput = e => setHl(e.target.value);
+$('ulB').onclick = () => setHl(undefined, !S.ul);
+
+/* In / Out: mark the bars to replay. In = start of the line on screen, Out = end of the line on screen.
+   With Loop on, reaching Out jumps back to In (with the Run-up) and keeps playing. */
+const R = { a: null, b: null, on: false, busy: false };
+function loopPaint() {
+  const d = clock.dur, band = $('loopBand'), has = R.a != null && R.b != null && R.b > R.a;
+  band.style.display = R.a != null ? 'block' : 'none';
+  if (R.a != null) { const b = R.b != null ? R.b : Math.min(d, R.a + 0.5);
+    band.style.left = (R.a / d * 100) + '%'; band.style.width = Math.max(0.6, (b - R.a) / d * 100) + '%'; }
+  band.classList.toggle('on', R.on && has);
+  $('stage').classList.toggle('looping', R.on && has);
+  $('loopB').classList.toggle('on', R.on && has); $('loopB').setAttribute('aria-pressed', String(R.on && has));
+  $('inB').classList.toggle('on', R.a != null); $('outB').classList.toggle('on', R.b != null);
+  $('loopTag').textContent = R.a == null ? '' : fmt(R.a) + ' – ' + (R.b == null ? '…' : fmt(R.b));
+  [...$('rail').children].forEach((e, i) => { const l = song.lines[i];
+    e.classList.toggle('inloop', has && !l.lab && l.t != null && l.t >= R.a - 0.01 && l.t < R.b - 0.01); });
+}
+const lineEnd = i => { const n = song.lines.find((l, k) => k > i && !l.lab && l.t != null); return n ? n.t : clock.dur; };
+$('inB').onclick = () => { let c = currentIndex(clock.t + S.lead);
+  if (c < 0) c = song.lines.findIndex(l => !l.lab && l.t != null);          // before the first line: start at the first line
+  R.a = c >= 0 ? song.lines[c].t : clock.t;
+  if (R.b != null && R.b <= R.a) R.b = null; loopPaint(); };
+$('outB').onclick = () => { const c = currentIndex(clock.t + S.lead);
+  R.b = c >= 0 ? lineEnd(c) : clock.t; if (R.a == null || R.a >= R.b) R.a = c >= 0 ? song.lines[c].t : Math.max(0, R.b - 4);
+  R.on = true; loopPaint(); };
+$('loopB').onclick = () => { if (R.a == null || R.b == null) return toast('Press In at the first bar and Out at the last bar first.');
+  R.on = !R.on; loopPaint(); if (R.on && (clock.t < R.a - S.pre - 0.5 || clock.t > R.b)) jump(Math.max(0, R.a - S.pre), true); };
+$('clrB').onclick = () => { R.a = R.b = null; R.on = false; loopPaint(); };
+function loopCheck(t) {           // called from tick: back to In when Out is reached
+  if (!R.on || R.busy || R.a == null || R.b == null || R.b <= R.a || !clock.playing) return false;
+  if (t < R.b - 0.03) return false;
+  R.busy = true; clock.t = Math.max(0, R.a - S.pre); R.busy = false; return true;
+}
 $('mir').onclick = () => { S.mirror = !S.mirror; store.set('mirror', S.mirror); $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror); };
 
 /* dock auto-hides while playing; a tap brings it back */
@@ -710,6 +788,9 @@ document.addEventListener('keydown', e => {
   else if (k === 'ArrowRight') jump(clock.t + 5);
   else if (k === 'ArrowUp' || k === 'PageUp') $('rline').click();
   else if (k === 'ArrowDown' || k === 'PageDown') $('nline').click();
+  else if (k === 'i') $('inB').click();
+  else if (k === 'o') $('outB').click();
+  else if (k === 'l') $('loopB').click();
   else used = false;
   if (used) { e.preventDefault(); showDock(); }
 });
@@ -744,6 +825,7 @@ $('lead').value = S.lead; $('leadV').textContent = S.lead.toFixed(1) + 's';
 $('pre').value = S.pre; $('preV').textContent = S.pre + 's';
 $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror);
 setAlign(S.align);
+setHl();
 applyFs();
 (async () => {
   db = await idb(); songs = await loadAll();
