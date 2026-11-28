@@ -645,23 +645,30 @@ function tick(force) {
   $('play').textContent = clock.playing ? 'Pause' : 'Play';
   if (!$('stage').classList.contains('show')) return;
   if (loopCheck(t)) return;
-  const cur = currentIndex(t + S.lead);
+  const cur = currentIndex(t + S.lead);       // the line on show (Early brings it up a little before it's sung)
+  const sing = currentIndex(t);               // the line actually being sung: it keeps its highlight to the last word
   const els = $('rail').children;
-  if (cur !== last || force) {
-    last = cur;
+  const key = cur + ':' + sing;
+  if (key !== last || force) {
+    const moved = String(last).split(':')[0] !== String(cur) || force;
+    last = key;
     let soon = 0;
     for (let i = 0; i < els.length; i++) {
-      const e = els[i], lab = song.lines[i].lab;
-      e.classList.toggle('now', i === cur); e.classList.toggle('past', i < cur && !lab);
+      const e = els[i], lab = song.lines[i].lab, lit = i === cur || i === sing;
+      e.classList.toggle('now', lit); e.classList.toggle('past', !lit && i < cur && !lab);
       const isSoon = i > cur && !lab && soon < 2; if (isSoon) soon++; e.classList.toggle('soon', isSoon);
-      if (i !== cur) e.querySelectorAll('.w.sung').forEach(w => w.classList.remove('sung'));
+      if (!lit) e.querySelectorAll('.w.sung').forEach(w => w.classList.remove('sung'));
     }
+    if (!moved) { /* only the sung line caught up: no need to scroll */ }
+    else {
     // keep the live line at 34% of the screen (the first label sits above it when there is one)
     const target = cur >= 0 ? els[cur] : els[0];
     if (target) { const y = window.innerHeight * 0.34 - target.offsetTop; $('rail').style.transform = `translateY(${y}px)`; }
+    }
   }
-  if (cur >= 0) {
-    const ws = wordTimes(cur), spans = els[cur].querySelectorAll('.w');
+  for (const i of new Set([cur, sing])) {
+    if (i < 0) continue;
+    const ws = wordTimes(i), spans = els[i].querySelectorAll('.w');
     spans.forEach((s, k) => s.classList.toggle('sung', ws[k] <= t));
   }
   // instrumental gap: count down to the next line
