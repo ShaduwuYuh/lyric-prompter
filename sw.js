@@ -1,9 +1,9 @@
 // Lyric Prompter offline worker: keeps the app's own files so it opens with no connection.
 // Cache first (instant on set, even on bad signal), then refresh in the background so the next open has updates.
 // Bump VERSION when the file list changes.
-const VERSION = 'lp-v21';
+const VERSION = 'lp-v22';
 const CDN = 'lp-cdn';            // the on-device speech library (pinned version), kept across app updates
-const FILES = ['./', 'index.html', 'asr-worker.js', 'manifest.webmanifest', 'logos/ksg.png', 'logos/eye.png', 'logos/lp.png', 'logos/burst.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
+const FILES = ['./', 'index.html', 'asr-worker.js', 'manifest.webmanifest', 'logos/ksg.png', 'logos/eye.png', 'logos/lp.png', 'logos/burst.png', 'fonts/KSG2-Bold.ttf', 'fonts/KSG2-ColorBold.ttf', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

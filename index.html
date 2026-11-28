@@ -193,7 +193,41 @@ input[type=color].sw::-webkit-color-swatch-wrapper{padding:0}input[type=color].s
 input[type=range]{accent-color:var(--tally);width:120px;height:44px}
 #clock{font-variant-numeric:tabular-nums;color:var(--dim);font-size:15px;white-space:nowrap}
 @media (max-width:600px){h1{font-size:32px}.ctl .grp{border-left:0}.ln{grid-template-columns:4.4em minmax(0,1fr)}.ln .nud{grid-column:1/-1;justify-content:flex-end}}
+/* KSG 2.0 - the KSG crew's own typeface (owner + Nova). Bundled with the app so it works offline. The faces are declared
+   for every weight so the browser never fakes a bold or slant on top of the approved design. */
+@font-face{font-family:"KSG Bold";src:url(fonts/KSG2-Bold.ttf) format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"KSG Color";src:url(fonts/KSG2-ColorBold.ttf) format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+:root{--sys:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+body{font-family:"KSG Bold",var(--sys);font-synthesis:none}
+.brand{font-size:30px;letter-spacing:0}
+/* KSG Color: the font's own red / black / white layers where the device draws colour fonts (html.colr, tested on start);
+   elsewhere KSG Bold with the same three layers drawn by the app: black edge under the white, red ring around it */
+html.colr .ksgc,html.colr #stage.f-color .L{font-family:"KSG Color",var(--sys)}
+html:not(.colr) .ksgc,html:not(.colr) #stage.f-color .L{font-family:"KSG Bold",var(--sys);letter-spacing:.125em;isolation:isolate}
+html:not(.colr) .ksgc{color:#fff;position:relative}
+/* the kit's recipe: red outer stroke, then a narrower black stroke, then the white letter on top (57 and 31 font units out) */
+html:not(.colr) .ksgc::before,html:not(.colr) .ksgc::after,html:not(.colr) #stage.f-color .L [data-t]::before,html:not(.colr) #stage.f-color .L [data-t]::after{
+  content:attr(data-t);position:absolute;left:0;right:0;top:0;z-index:-1;white-space:nowrap;pointer-events:none;text-decoration:none}
+html:not(.colr) .ksgc::before,html:not(.colr) #stage.f-color .L [data-t]::before{color:#ff171f;-webkit-text-stroke:.114em #ff171f}
+html:not(.colr) .ksgc::after,html:not(.colr) #stage.f-color .L [data-t]::after{color:#000;-webkit-text-stroke:.062em #000}
+html:not(.colr) #stage.f-color .L [data-t]{position:relative}
+html:not(.colr) #stage.f-color .L.lab{color:#fff}
+/* stage Font: Classic (system) / KSG / KSG Color */
+#stage.f-classic .L{font-family:var(--sys)}
+#stage.f-ksg .L{font-family:"KSG Bold",var(--sys);line-height:1.2}
+#stage.f-color .L{line-height:1.24}
+#stage.f-color .L.lab{letter-spacing:.06em}
+/* colour glyphs ignore text colour, so on KSG Color the lines around the sung one step back by fading instead */
+#stage.f-color.mo-scroll .L{color:var(--ink);opacity:.3}#stage.f-color.mo-scroll .L.soon{opacity:.6}
+#stage.f-color.mo-scroll .L.past{opacity:.16}#stage.f-color.mo-scroll .L.now{opacity:1}
+#stage.f-color .L.lab{color:var(--tally)}
+/* sung words on KSG Color: the white inside of the letter takes the highlight colour (font palette, set in setHl) */
+html.colr #stage.f-color .L .w.sung{font-palette:--ksgHl}
+html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w.sung{font-palette:normal}
+.fo[data-fo=classic]{font-family:var(--sys);font-weight:700}
+.fo[data-fo=ksg]{font-family:"KSG Bold",var(--sys)}
 </style>
+<style id="ksgPal"></style>
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"></div>
@@ -204,7 +238,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
     <img src="logos/eye.png" alt="" class="lg-eye">
     <img src="logos/lp.png" alt="LP" class="lg-lp">
   </div>
-  <b class="brand">Lyric Prompter</b>
+  <b class="brand ksgc" data-t="Lyric Prompter">Lyric Prompter</b>
   <div class="row acts"><button id="addSong">Add song</button><button id="syncPill" class="pill" data-state="off">Sync off</button><button id="perform">Go to stage</button></div>
 </div></header>
 <main class="wrap">
@@ -340,6 +374,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <div class="grp"><span>Run-up</span><input type="range" id="pre" min="0" max="6" step="0.5" value="2"><span id="preV">2s</span></div>
       <div class="grp" role="group" aria-label="Line position"><span>Align</span><button class="al" data-al="left" aria-label="Lyrics on the left">Left</button><button class="al" data-al="center" aria-label="Lyrics centred">Center</button><button class="al" data-al="right" aria-label="Lyrics on the right">Right</button></div>
       <div class="grp" role="group" aria-label="Look"><span>Look</span><button class="mo" data-mo="scroll">Scroll</button><button class="mo" data-mo="fade">Fade</button><button class="mo" data-mo="focus">Focus</button><button id="capsB" aria-pressed="false">Caps</button></div>
+      <div class="grp" role="group" aria-label="Font"><span>Font</span><button class="fo" data-fo="classic">Classic</button><button class="fo" data-fo="ksg">KSG</button><button class="fo" data-fo="color"><span class="ksgc" data-t="KSG Color">KSG Color</span></button></div>
       <div class="grp" role="group" aria-label="Highlight"><span>Highlight</span>
         <button class="sw" data-hl="#ff4d3d" style="background:#ff4d3d" aria-label="Red"></button>
         <button class="sw" data-hl="#ffd23f" style="background:#ffd23f" aria-label="Yellow"></button>
@@ -422,7 +457,7 @@ let songs = [], song = null, url = null;
 const au = $('au');
 const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false), align: store.get('align', 'left'),
             hl: store.get('hl', '#ff4d3d'), ul: store.get('ul', false),
-            motion: store.get('motion', 'focus'), fill: store.get('fill', false), caps: store.get('caps', false) };
+            motion: store.get('motion', 'focus'), fill: store.get('fill', false), caps: store.get('caps', false), font: store.get('font', 'classic') };
 
 /* a clock that is the audio when there is audio, and its own timer when there isn't */
 const clock = {
@@ -786,13 +821,15 @@ $('endSync').onclick = () => { $('syncBox').style.display = 'none'; syncAt = -1;
 
 /* ---------- stage ---------- */
 let rows = [], marks = [];
+/* the KSG fonts have plain quotes and dashes only, so curly ones are shown plain (on show only; the lyrics stay as typed) */
+const tidy = s => S.font === 'classic' ? s : s.replace(/[‘’ʼ´`]/g, "'").replace(/[“”„]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...');
 function buildRail() {
   if (!song) return;
   const ls = song.lines.filter(l => l.t != null || l.lab);
   const ordered = song.lines;
   rows = ordered.map((l, i) => ({ l, i }));
-  $('rail').innerHTML = ordered.map((l, i) => l.lab ? `<div class="L lab" data-i="${i}">${esc(l.text.replace(/^\[|\]$/g, ''))}</div>`
-    : `<div class="L" data-i="${i}">${(l.words ? l.words.map(w => w.w) : l.text.split(/\s+/)).map((w, k) => `<span class="w" data-k="${k}">${esc(w)}</span>`).join(' ')}</div>`).join('');
+  $('rail').innerHTML = ordered.map((l, i) => l.lab ? `<div class="L lab" data-i="${i}">${(t => `<span data-t="${t}">${t}</span>`)(esc(tidy(l.text.replace(/^\[|\]$/g, ''))))}</div>`
+    : `<div class="L" data-i="${i}">${(l.words ? l.words.map(w => w.w) : l.text.split(/\s+/)).map((w, k) => (t => `<span class="w" data-k="${k}" data-t="${t}">${t}</span>`)(esc(tidy(w)))).join(' ')}</div>`).join('');
   const d = clock.dur;
   $('scrub').querySelectorAll('i').forEach(x => x.remove());
   $('scrub').insertAdjacentHTML('beforeend', sung().map(l => `<i style="left:${(l.t / d * 100).toFixed(2)}%"></i>`).join(''));
@@ -912,6 +949,7 @@ function setHl(c, ul) {
   if (ul !== undefined) { S.ul = !!ul; store.set('ul', S.ul); }
   const st = $('stage'); st.classList.toggle('hl-none', S.hl === 'none'); st.classList.toggle('hl-ul', S.ul);
   if (S.hl !== 'none') st.style.setProperty('--hl', S.hl);
+  $('ksgPal').textContent = S.hl === 'none' ? '' : `@font-palette-values --ksgHl{font-family:"KSG Color";override-colors:2 ${S.hl}}`;
   let matched = false;
   document.querySelectorAll('.sw[data-hl]').forEach(b => { const on = b.dataset.hl.toLowerCase() === S.hl.toLowerCase(); matched ||= on; b.classList.toggle('on', on); });
   $('hlPick').classList.toggle('on', !matched); if (!matched && S.hl !== 'none') $('hlPick').value = S.hl;
@@ -919,7 +957,7 @@ function setHl(c, ul) {
   setLook();
 }
 /* Look (Scroll / Fade / Focus), Caps, Smooth fill - remembered per device */
-const fillOn = () => S.fill && S.hl !== 'none' && !S.ul;
+const fillOn = () => S.fill && S.hl !== 'none' && !S.ul && S.font !== 'color';
 function setLook(k, v) {
   if (k) { S[k] = v; store.set(k, v); }
   const st = $('stage');
@@ -928,11 +966,35 @@ function setLook(k, v) {
   document.querySelectorAll('.mo').forEach(b => { const on = b.dataset.mo === S.motion; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   $('capsB').classList.toggle('on', S.caps); $('capsB').setAttribute('aria-pressed', String(S.caps));
   $('fillB').classList.toggle('on', S.fill); $('fillB').setAttribute('aria-pressed', String(S.fill));
-  $('fillB').disabled = S.hl === 'none' || S.ul;                 // the sweep needs a colour, and Underline has its own look
+  $('fillB').disabled = S.hl === 'none' || S.ul || S.font === 'color';   // the sweep needs a colour, Underline has its own look, colour letters can't sweep
   if (typeof song !== 'undefined' && song) { last = -2; requestAnimationFrame(() => tick(true)); }
 }
 document.querySelectorAll('.mo').forEach(b => b.onclick = () => setLook('motion', b.dataset.mo));
 $('capsB').onclick = () => setLook('caps', !S.caps);
+/* Font for the lyrics: Classic (the iPad's own) / KSG / KSG Color - remembered per device */
+function setFont(f) {
+  if (f !== undefined) { S.font = ['classic', 'ksg', 'color'].includes(f) ? f : 'classic'; store.set('font', S.font); }
+  const st = $('stage'); ['classic', 'ksg', 'color'].forEach(k => st.classList.toggle('f-' + k, S.font === k));
+  document.querySelectorAll('.fo').forEach(b => { const on = b.dataset.fo === S.font; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  if (typeof song !== 'undefined' && song && f !== undefined) buildRail();
+  setLook();
+}
+document.querySelectorAll('.fo').forEach(b => b.onclick = () => setFont(b.dataset.fo));
+/* Does this device draw colour fonts? Draw a KSG Color "K" and look for its red and white. If not, KSG Color is drawn by the app
+   from KSG Bold (same look). The answer is kept so the next open starts right. */
+document.documentElement.classList.toggle('colr', store.get('colr', true));
+(async () => {
+  let ok = false;
+  try {
+    await document.fonts.load('80px "KSG Color"', 'K');
+    const c = document.createElement('canvas'); c.width = c.height = 120; const x = c.getContext('2d', { willReadFrequently: true });
+    x.font = '80px "KSG Color"'; x.fillStyle = '#000'; x.textBaseline = 'middle'; x.fillText('K', 10, 60);
+    const d = x.getImageData(0, 0, 120, 120).data; let red = 0, white = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { if (d[i] > 200 && d[i + 1] < 90 && d[i + 2] < 90) red++; else if (d[i] > 220 && d[i + 1] > 220 && d[i + 2] > 220) white++; }
+    ok = red > 40 && white > 40;
+  } catch {}
+  document.documentElement.classList.toggle('colr', ok); store.set('colr', ok);
+})();
 $('fillB').onclick = () => setLook('fill', !S.fill);
 document.querySelectorAll('.sw[data-hl]').forEach(b => b.onclick = () => setHl(b.dataset.hl));
 $('hlPick').oninput = e => setHl(e.target.value);
@@ -1067,6 +1129,7 @@ $('lead').value = S.lead; $('leadV').textContent = S.lead.toFixed(1) + 's';
 $('pre').value = S.pre; $('preV').textContent = S.pre + 's';
 $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on', S.mirror);
 setAlign(S.align);
+setFont();
 setHl();
 applyFs();
 (async () => {
