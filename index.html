@@ -77,7 +77,7 @@ label.file.big{display:flex;justify-content:center;min-height:72px;font-size:19p
 .pill::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:#59606a;vertical-align:1px}
 .pill[data-state=ok]::before{background:#4cc38a}.pill[data-state=busy]::before{background:#f5b83d}.pill[data-state=err]::before{background:var(--tally)}
 .pill[data-state=err]{color:var(--tally)}
-.gen{width:100%;min-height:48px;font-size:18px;margin-top:10px}
+.gen{width:100%;min-height:48px;font-size:18px;margin-top:10px;color:var(--tally);font-weight:700}
 #genNote.warn{color:var(--tally)}
 .pc{display:none}body.has-pc .pc{display:revert}
 #toast{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);z-index:30;background:#1b1e23;border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:calc(100% - 32px);display:none}
@@ -228,7 +228,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <textarea id="txt" placeholder="One line per sung line. [Chorus] on its own line is shown as a label."></textarea>
       <div class="row" style="margin-top:8px"><button id="useTxt">Use these lyrics</button><span class="note" style="margin:0">With the same number of lines, the timing is kept. Adding or removing lines here clears it, so fix those in Timing below instead.</span></div>
     </details>
-    <button class="go gen" id="gen">Generate lyrics</button>
+    <button class="gen" id="gen">Generate lyrics</button>
     <p class="note" id="genNote"></p>
     <div class="row" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
       <button id="sendPad">Send to iPad</button>
