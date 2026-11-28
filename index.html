@@ -250,6 +250,12 @@ html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w
   font-size:44px;color:#fff;pointer-events:none;animation:gesOut .9s ease-out forwards}
 #gesFlash[hidden]{display:none}
 @keyframes gesOut{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0}}
+/* Click me! - the circle game (owner): full-screen hand for 5 s */
+#gotem{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;animation:gotIn .25s ease-out}
+#gotem[hidden]{display:none}
+#gotem img{width:min(80vw,62vh);height:auto;user-select:none;-webkit-user-drag:none}
+#gotem b{color:var(--tally);font-size:clamp(40px,9vw,110px);letter-spacing:.04em;text-align:center}
+@keyframes gotIn{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
 </style>
 <style id="ksgPal"></style>
 </head>
@@ -291,6 +297,7 @@ html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w
     <div class="row" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
       <button id="sendPad">Send to iPad</button>
       <span class="note" style="margin:0;flex:1 1 260px">Saves one file with the song and its lyrics, to AirDrop if sync is off.</span>
+      <button id="gotB" style="margin-left:auto">Click me!</button>
     </div>
   </section>
 
@@ -791,6 +798,9 @@ async function makeLyricsHere(s, lyrics) {
     if (asrWorker && /memory|webgpu|device/i.test(m.err)) { asrWorker.terminate(); asrWorker = null; }
   }
 }
+
+/* Click me! - shows the hand for 5 seconds */
+$('gotB').onclick = () => { const g = $('gotem'); g.hidden = false; clearTimeout(g._t); g._t = setTimeout(() => g.hidden = true, 5000); };
 
 /* ---------- Send to iPad: one file holding the song and its lyrics ---------- */
 const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
@@ -1401,5 +1411,6 @@ window.Sync = (() => {
 function changed(s) { s.updated = Date.now(); saveSong(s); window.Sync && Sync.soon(); }
 }
 </script>
+<div id="gotem" hidden><img src="logos/gotem.webp" alt=""><b>GOT EM HAHA</b></div>
 </body>
 </html>
