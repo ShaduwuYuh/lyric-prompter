@@ -46,6 +46,8 @@ label.file.big{display:flex;justify-content:center;min-height:72px;font-size:19p
 .pill::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:#59606a;vertical-align:1px}
 .pill[data-state=ok]::before{background:#4cc38a}.pill[data-state=busy]::before{background:#f5b83d}.pill[data-state=err]::before{background:var(--tally)}
 .pill[data-state=err]{color:var(--tally)}
+.gen{width:100%;min-height:60px;font-size:20px;margin-top:10px}
+#genNote.warn{color:var(--tally)}
 .pc{display:none}body.has-pc .pc{display:revert}
 #toast{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);z-index:30;background:#1b1e23;border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:calc(100% - 32px);display:none}
 .lt{width:100%;min-height:40px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;font-size:16px}
@@ -126,17 +128,17 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
     </div>
     <div style="margin:14px 0 10px"><input type="text" id="name" aria-label="Song name" placeholder="Song name"></div>
     <p class="status" id="aStat" style="margin:0 0 10px"></p>
-    <div class="row">
-      <button id="remake" class="pc">Re-make lyrics</button>
-      <button id="sendPad">Send to iPad</button>
-    </div>
-    <p class="note pc">Re-make lyrics listens to the song again, using the lyrics below as the guide: fix the words first, then re-make to fix the timing.</p>
-    <p class="note">Send to iPad saves one file with the song and its lyrics. AirDrop it or put it in iCloud Drive, then use Add song on the iPad.</p>
-    <details style="margin-top:14px">
+    <details style="margin-top:4px">
       <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">Paste or edit lyrics as text</summary>
       <textarea id="txt" placeholder="One line per sung line. [Chorus] on its own line is shown as a label."></textarea>
       <div class="row" style="margin-top:8px"><button id="useTxt">Use these lyrics</button><span class="note" style="margin:0">With the same number of lines, the timing is kept. Adding or removing lines here clears it, so fix those in Timing below instead.</span></div>
     </details>
+    <button class="go gen" id="gen">Generate lyrics</button>
+    <p class="note" id="genNote"></p>
+    <div class="row" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <button id="sendPad">Send to iPad</button>
+      <span class="note" style="margin:0;flex:1 1 260px">Saves one file with the song and its lyrics, to AirDrop if sync is off.</span>
+    </div>
   </section>
 
   <section class="card">
@@ -177,7 +179,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
     <div class="row" style="margin-top:16px;justify-content:flex-end">
       <button id="addEmpty">Start empty</button>
       <button id="addCancel">Cancel</button>
-      <button class="go" id="addGo" hidden>Make lyrics</button>
+      <button class="go" id="addGo" hidden>Add and generate lyrics</button>
     </div>
   </div>
 </div>
@@ -325,6 +327,7 @@ function renderSong() {
   renderLines();
 }
 function renderStatus() {
+  genHint();
   const n = song.lines.filter(l => !l.lab).length, timed = sung().length, m = making.get(song.id);
   $('aStat').innerHTML = (song.audio ? `<b>Audio:</b> ${esc(song.audioName || 'loaded')}` : 'No audio: the prompter runs on its own clock') + ` · <b>${timed}</b> of ${n} lines timed`
     + (m ? (m.err ? ` · <span style="color:var(--tally)">Lyrics failed: ${esc(m.err)}</span>` : ` · <b style="color:var(--tally)">${esc(m.done ? 'Lyrics ready' : 'Making lyrics… ' + m.pct + '%')}</b>`) : '');
@@ -335,7 +338,7 @@ function renderLines() {
     <button class="t" data-act="seek" style="min-height:36px;padding:0 6px;border:0;background:none;text-align:left">${l.t == null ? (l.lab ? '' : 'no time') : fmt(l.t)}</button>
     <input class="lt" type="text" value="${esc(l.text)}" aria-label="Line ${i + 1}" enterkeyhint="next" autocomplete="off" spellcheck="true">
     <span class="nud">${l.lab ? '' : '<button data-act="m">−0.1</button><button data-act="p">+0.1</button><button data-act="now">Now</button>'}<button data-act="ins" aria-label="Add a line below">+</button><button data-act="del" aria-label="Remove this line">✕</button></span></div>`).join('')
-    || '<p class="note">No lyrics yet. Load a .lrc file, or paste them under "Paste or edit lyrics as text", or tap + below.</p><button data-act="ins" data-i="-1">+ Add the first line</button>';
+    || '<p class="note">No lyrics yet. Press Generate lyrics above, paste them under "Paste or edit lyrics as text", or tap + below.</p><button data-act="ins" data-i="-1">+ Add the first line</button>';
 }
 /* one-step-at-a-time undo for edits to the lines */
 const undoStack = [];
@@ -375,7 +378,7 @@ $('delSong').onclick = () => { if (!song) return;
   Sync.forget(song); dropSong(song.id); songs = songs.filter(s => s !== song); song = null; songs.length ? useSong(songs[0]) : newSong('New song', []); };
 $('name').oninput = e => { song.name = e.target.value; changed(song); renderLib(); };
 /* ---------- Add song: one file in; the PC makes the lyrics when it's there ---------- */
-let pcAI = false;                       // true when this page is served by the PC's prompter server
+let pcAI = false, pcBase = null;        // the PC's lyric-maker: '' when it serves this page, its address when found, else null
 const making = new Map();               // song id -> { pct, msg, err } while the PC works on it
 const toast = (msg, ms = 4500) => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms); };
 let picked = null, sheetSong = null;
@@ -404,8 +407,10 @@ $('addIn').onchange = async e => {
   }
   picked = f;
   $('pickName').innerHTML = `<b>${esc(f.name)}</b> · ${(f.size / 1048576).toFixed(1)} MB`;
+  await findPC();
+  $('noPc').textContent = PC_OFF + ' You can add the song now and generate later.';
   $('audioStep').hidden = false; $('noPc').hidden = pcAI; $('addEmpty').hidden = true;
-  $('addGo').hidden = false; $('addGo').textContent = pcAI ? 'Make lyrics' : 'Add song';
+  $('addGo').hidden = false; $('addGo').textContent = pcAI ? 'Add and generate lyrics' : 'Add song';
 };
 $('addGo').onclick = () => {
   if (!picked) return;
@@ -434,11 +439,11 @@ async function makeLyrics(s, lyrics) {
   const m = { pct: 2, msg: 'Sending the song to the PC…', busy: false }; making.set(s.id, m); showWork(s);
   try {
     const hdr = {}; if (lyrics.trim()) hdr['X-Lyrics'] = btoa(unescape(encodeURIComponent(lyrics)));
-    const r = await fetch('api/analyze?name=' + encodeURIComponent(s.audioName || 'song'), { method: 'POST', body: s.audio, headers: hdr });
+    const r = await fetch(pcBase + 'api/analyze?name=' + encodeURIComponent(s.audioName || 'song'), { method: 'POST', body: s.audio, headers: hdr });
     const { job, error } = await r.json(); if (!job) throw new Error(error || 'The PC refused the song.');
     for (;;) {
       await new Promise(res => setTimeout(res, 500));
-      const j = await (await fetch('api/job/' + job)).json();
+      const j = await (await fetch(pcBase + 'api/job/' + job)).json();
       if (j.state === 'error') throw new Error(j.error || 'unknown error');
       const [a, b] = STAGE[j.stage] || [2, 5];
       m.pct = Math.round(a + (b - a) * (j.progress || 0));
@@ -456,10 +461,37 @@ async function makeLyrics(s, lyrics) {
     }
   } catch (e) { m.err = e.message || String(e); m.busy = false; showWork(s); }
 }
-$('remake').onclick = () => { if (!song) return;
-  if (!song.audio) return toast('This song has no audio to listen to. Add it again with its audio file.');
-  if (making.has(song.id) && !making.get(song.id).err) return toast('Already making lyrics for this song.');
-  const lyr = song.lines.map(l => l.text).filter(Boolean).join('\n'); snap();
+/* Generate lyrics: always visible; finds the PC's lyric-maker from any address (this page, or the online app on the PC) */
+const isPad = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function pingPC(base) {
+  try { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 1500);
+    const r = await fetch(base + 'api/ping', { signal: ctl.signal, cache: 'no-store' }); return r.ok && (await r.json()).ok === true; } catch { return false; }
+}
+async function findPC() {
+  if (await pingPC('')) pcBase = '';
+  else if (!isPad && location.origin !== 'http://localhost:8765' && await pingPC('http://localhost:8765/')) pcBase = 'http://localhost:8765/';
+  else pcBase = null;
+  pcAI = pcBase != null; document.body.classList.toggle('has-pc', pcAI); return pcAI;
+}
+function genHint(warn) {
+  const n = $('genNote'); n.classList.toggle('warn', !!warn);
+  if (warn) { n.textContent = warn; return; }
+  if (!song) return;
+  n.textContent = !song.audio ? 'This song has no audio, so there is nothing to listen to. Add the song again with its audio file.'
+    : song.lines.some(l => !l.lab && l.text) ? 'Listens to the song and times the lyrics below. Fix any wrong words first, then generate again to fix the timing.'
+    : 'Listens to the song and writes the lyrics in time with it. Paste the lyrics above first for the most accurate result.';
+}
+const PC_OFF = isPad
+  ? 'Lyrics are generated on the PC. Generate them there and, with Sync on, they appear here.'
+  : 'The lyric-maker isn\'t running. Double-click "6 - Lyric Prompter.bat" in the AI Clipper folder, keep its window open, then press Generate lyrics again.';
+$('gen').onclick = async () => { if (!song) return;
+  if (!song.audio) return genHint('This song has no audio to listen to. Add it again with its audio file.');
+  if (making.has(song.id) && !making.get(song.id).err) { sheetSong = song.id; $('sheet').hidden = false; return showWork(song); }
+  $('gen').disabled = true; $('gen').textContent = 'Looking for the PC…';
+  const ok = await findPC(); $('gen').disabled = false; $('gen').textContent = 'Generate lyrics';
+  if (!ok) return genHint(PC_OFF);
+  genHint();
+  const lyr = song.lines.map(l => l.text).filter(Boolean).join('\n'); if (song.lines.length) snap();
   sheetSong = song.id; $('sheet').hidden = false; makeLyrics(song, lyr); };
 
 /* ---------- Send to iPad: one file holding the song and its lyrics ---------- */
@@ -645,15 +677,11 @@ const offMsg = (ok, extra) => { $('off').innerHTML = ok ? '<b style="color:var(-
 
 /* is the PC's prompter server behind this page? Then Add song can make lyrics */
 (async () => {
-  try {
-    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2000);
-    const r = await fetch('api/ping', { signal: ctl.signal, cache: 'no-store' });
-    pcAI = r.ok && (await r.json()).ok === true;
-  } catch { pcAI = false; }
-  document.body.classList.toggle('has-pc', pcAI);
-  $('intro').textContent = pcAI
-    ? 'Add a song and the PC writes its lyrics in time with it. Check them, then Send to iPad.'
-    : 'Add a song file from the PC (.lyricsong), check the lyrics, then hand the iPad to the artist.';
+  // only this page's own server is checked at start; the PC from the online app is looked for when Generate is pressed
+  if (await pingPC('')) { pcBase = ''; pcAI = true; document.body.classList.add('has-pc'); }
+  $('intro').textContent = isPad
+    ? 'Songs come from the PC through Sync (or a .lyricsong file). Check the lyrics, then hand the iPad to the artist.'
+    : 'Add a song, press Generate lyrics, check them, then take it to the iPad.';
 })();
 
 /* start */
