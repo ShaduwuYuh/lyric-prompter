@@ -233,6 +233,16 @@ html.colr #stage.f-color .L .w.sung{font-palette:--ksgHl}
 html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w.sung{font-palette:normal}
 .fo[data-fo=classic]{font-family:var(--sys);font-weight:700}
 .fo[data-fo=ksg]{font-family:"KSG Bold",var(--sys)}.fo[data-fo=upright]{font-family:"KSG Upright",var(--sys)}
+/* hand gestures: a small camera view top right so the artist can see their hand is in frame; the bar fills while a gesture is held */
+#gesBox{position:absolute;top:calc(14px + var(--sat));right:max(14px,var(--sar));z-index:3;display:none;align-items:flex-start;gap:10px;pointer-events:none}
+#stage.ges #gesBox{display:flex}
+#gesTag{font-size:14px;color:var(--dim);font-family:var(--sys);text-align:right;max-width:210px;line-height:1.35;padding-top:4px}
+#gesCam{display:block;width:112px;height:84px;border-radius:12px;object-fit:cover;transform:scaleX(-1);opacity:.6;background:#000}
+#gesHold{height:4px;width:0;margin-top:5px;border-radius:2px;background:var(--tally)}
+#gesFlash{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);padding:14px 30px;border-radius:20px;background:rgba(10,11,13,.82);
+  font-size:44px;color:#fff;pointer-events:none;animation:gesOut .9s ease-out forwards}
+#gesFlash[hidden]{display:none}
+@keyframes gesOut{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0}}
 </style>
 <style id="ksgPal"></style>
 </head>
@@ -393,10 +403,13 @@ html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w
         <button id="ulB" aria-pressed="false">Underline</button>
         <button id="fillB" aria-pressed="false">Smooth fill</button>
       </div>
+      <button id="gesB" aria-pressed="false" title="Front camera: hold your palm out to play / pause, a fist goes back 5 s, two fingers restart the line">Gestures</button>
       <button id="mir">Mirror</button>
     </div>
   </div>
   <div id="cd" hidden aria-live="assertive"></div>
+  <div id="gesBox"><span id="gesTag"></span><div><video id="gesCam" muted playsinline autoplay></video><div id="gesHold"></div></div></div>
+  <div id="gesFlash" hidden aria-live="assertive"></div>
   <button id="exitB" aria-label="Leave the stage"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Exit</button>
   <button id="dockTog" aria-expanded="true" aria-label="Hide the controls"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
@@ -464,7 +477,7 @@ let songs = [], song = null, url = null;
 const au = $('au');
 const S = { fs: store.get('fs', 64), rate: store.get('rate', 1), lead: store.get('lead', 0.4), pre: store.get('pre', 2), mirror: store.get('mirror', false), align: store.get('align', 'left'),
             hl: store.get('hl', '#ff4d3d'), ul: store.get('ul', false),
-            motion: store.get('motion', 'focus'), fill: store.get('fill', false), caps: store.get('caps', false), font: store.get('font', 'classic') };
+            motion: store.get('motion', 'focus'), fill: store.get('fill', false), caps: store.get('caps', false), font: store.get('font', 'classic'), ges: store.get('ges', false) };
 
 /* a clock that is the audio when there is audio, and its own timer when there isn't */
 const clock = {
@@ -1053,6 +1066,71 @@ function paintDock() {
   $('dockTog').setAttribute('aria-label', down ? 'Show the controls' : 'Hide the controls');
 }
 function armAutoHide() { clearTimeout(hideT); if (!dockDown) hideT = setTimeout(() => { if (clock.playing && !dockDown) { autoHidden = true; paintDock(); } }, 4000); }
+/* Hand gestures with the front camera. Everything runs on the iPad (Google's MediaPipe hand tracker); nothing is recorded or sent.
+   Open palm = play / pause, fist = back 5 s, two fingers = restart the line. A gesture counts once it has been held ~0.45 s;
+   then the hand has to drop (or change gesture) before it can fire again, so a held palm doesn't flick play / pause. */
+const Ges = (() => {
+  const B = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
+  const MODEL = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
+  const HOLD = 450, REARM = 300, MIN = 0.6;
+  const ACT = {
+    Open_Palm: () => { const was = clock.playing || !$('cd').hidden; $('play').click(); return was ? 'Pause' : 'Play'; },
+    Closed_Fist: () => { $('m5').click(); return '−5s'; },
+    Victory: () => { $('rline').click(); return '⟲ Line'; }
+  };
+  const HINT = 'Palm: play / pause · Fist: back 5s · Two fingers: restart line';
+  const v = $('gesCam');
+  let rec = null, loading = null, stream = null, timer = 0, run = false, cur = '', since = 0, fired = '', noneSince = 0, hintT = 0;
+  const tag = t => { $('gesTag').textContent = t; };
+  function load() {
+    return loading ||= (async () => {
+      const m = await import(B + '/vision_bundle.mjs');
+      const fs = await m.FilesetResolver.forVisionTasks(B + '/wasm');
+      const make = delegate => m.GestureRecognizer.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 1 });
+      try { rec = await make('GPU'); } catch { rec = await make('CPU'); }
+      const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 64, 48);
+      rec.recognizeForVideo(c, performance.now());          // the first frame is slow (GPU warm-up): spend it now, not on set
+      return rec;
+    })().catch(e => { loading = null; throw e; });
+  }
+  function flash(t) { const f = $('gesFlash'); f.textContent = t; f.hidden = false; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
+    clearTimeout(flash.h); flash.h = setTimeout(() => f.hidden = true, 950); }
+  function frame() {
+    if (!run || !rec || v.readyState < 2) return;
+    const now = performance.now(); let g = '';
+    try { const c = rec.recognizeForVideo(v, now).gestures[0]?.[0]; if (c && c.score >= MIN && ACT[c.categoryName]) g = c.categoryName; } catch {}
+    if (g !== cur) { cur = g; since = now; }
+    if (!g) { noneSince ||= now; if (now - noneSince >= REARM) fired = ''; } else noneSince = 0;
+    const armed = g && g !== fired;
+    $('gesHold').style.width = (armed ? Math.min(1, (now - since) / HOLD) * 100 : 0) + '%';
+    if (armed && now - since >= HOLD) { fired = g; flash(ACT[g]()); }
+  }
+  async function start() {
+    run = true; $('stage').classList.add('ges'); tag('Starting the camera…');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } });
+      if (!run) return stop();
+      v.srcObject = stream; await v.play().catch(() => {});
+      if (!rec) tag('Getting hand tracking ready (the first time needs internet)…');
+      await load(); if (!run) return;
+      tag(HINT); clearTimeout(hintT); hintT = setTimeout(() => tag(''), 7000);
+      cur = fired = ''; clearInterval(timer); timer = setInterval(frame, 100);     // 10 checks a second is plenty and keeps the iPad cool
+    } catch (e) {
+      stop(); S.ges = false; store.set('ges', false); paint();
+      toast(e && e.name === 'NotAllowedError' ? 'The camera is blocked for this app. Allow it in Settings > Apps > Safari > Camera, then turn Gestures on again.'
+        : 'Gestures couldn\'t start: ' + (e && e.message || e));
+    }
+  }
+  function stop() { run = false; clearInterval(timer); timer = 0; clearTimeout(hintT); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; v.srcObject = null;
+    $('gesHold').style.width = '0'; $('stage').classList.remove('ges'); }
+  function paint() { $('gesB').classList.toggle('on', S.ges); $('gesB').setAttribute('aria-pressed', String(S.ges)); }
+  /* the camera runs only while the stage is up, Gestures is on, and the app is on screen */
+  function sync() { paint(); const want = S.ges && $('stage').classList.contains('show') && !document.hidden; if (want && !run) start(); else if (!want && run) stop(); }
+  $('gesB').onclick = () => { S.ges = !S.ges; store.set('ges', S.ges); sync(); };
+  document.addEventListener('visibilitychange', sync);
+  paint();
+  return { sync };
+})();
 function showDock() { autoHidden = false; paintDock(); armAutoHide(); }      // wake the controls (taps, keys, entering the stage)
 $('dockTog').onclick = () => {
   if (dockDown || autoHidden) { dockDown = false; autoHidden = false; } else { dockDown = true; clearTimeout(hideT); }
@@ -1085,8 +1163,8 @@ setCount(store.get('countin', false));
 au.addEventListener('play', armAutoHide); au.addEventListener('pause', () => { if (autoHidden) showDock(); });
 
 $('perform').onclick = async () => { $('stage').classList.add('show'); $('setup').style.display = 'none'; $('syncBox').style.display = 'none'; syncAt = -1;
-  try { await document.documentElement.requestFullscreen?.(); } catch {} buildRail(); showDock(); };
-$('back').onclick = () => { cancelCount(true); clock.pause(); $('stage').classList.remove('show'); $('setup').style.display = ''; try { document.fullscreenElement && document.exitFullscreen(); } catch {} renderSong(); };
+  try { await document.documentElement.requestFullscreen?.(); } catch {} buildRail(); showDock(); Ges.sync(); };
+$('back').onclick = () => { cancelCount(true); clock.pause(); $('stage').classList.remove('show'); Ges.sync(); $('setup').style.display = ''; try { document.fullscreenElement && document.exitFullscreen(); } catch {} renderSong(); };
 $('exitB').onclick = () => $('back').click();
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('stage').classList.contains('show')) $('back').click(); });
 

@@ -1,7 +1,7 @@
 // Lyric Prompter offline worker: keeps the app's own files so it opens with no connection.
 // Cache first (instant on set, even on bad signal), then refresh in the background so the next open has updates.
 // Bump VERSION when the file list changes.
-const VERSION = 'lp-v27';
+const VERSION = 'lp-v28';
 const CDN = 'lp-cdn';            // the on-device speech library (pinned version), kept across app updates
 const FILES = ['./', 'index.html', 'asr-worker.js', 'manifest.webmanifest', 'logos/ksg.png', 'logos/eye.png', 'logos/lp.png', 'logos/burst.png', 'logos/title.webp', 'fonts/KSG2-Bold.ttf', 'fonts/KSG2-ColorBold.ttf', 'fonts/KSG2-Upright.ttf', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
@@ -17,7 +17,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   const u = new URL(req.url);
-  if (req.method === 'GET' && u.origin === 'https://cdn.jsdelivr.net' && u.pathname.startsWith('/npm/')) {   // pinned library files never change
+  // pinned library files (speech, hand tracking) and the versioned hand-gesture model never change: keep them once, use them offline
+  if (req.method === 'GET' && ((u.origin === 'https://cdn.jsdelivr.net' && u.pathname.startsWith('/npm/')) || (u.origin === 'https://storage.googleapis.com' && u.pathname.startsWith('/mediapipe-models/')))) {
     e.respondWith(caches.open(CDN).then(async cache => {
       const hit = await cache.match(req); if (hit) return hit;
       const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res;
