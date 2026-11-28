@@ -889,14 +889,31 @@ window.Sync = (() => {
   }
   const readJson = async path => (await gh('/contents/' + path, { accept: 'application/vnd.github.raw' })).json();
 
+  /* GitHub takes files up to about 50 MB per upload. Big songs (usually WAV) are shrunk on the PC to AAC 256k first:
+     a 4-minute song becomes ~8 MB and plays the same through a speaker. The shrunk copy replaces the big one here too. */
+  const SHRINK_AT = 15 * 1048576;
+  async function shrinkAudio(s) {
+    if (!s.audio || s.audio.size <= SHRINK_AT) return;
+    const mb = (s.audio.size / 1048576).toFixed(0);
+    if (!(await findPC())) throw new Error(`“${s.name}” is ${mb} MB, too big to sync as it is. Start "6 - Lyric Prompter.bat" on the PC so it can shrink the song, then press Sync now.`);
+    status(`Shrinking “${s.name}” (${mb} MB) on the PC…`, 'busy');
+    const r = await fetch(pcBase + 'api/shrink', { method: 'POST', body: s.audio });
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch {} throw new Error(m || 'The PC couldn\'t shrink the song.'); }
+    const small = await r.blob();
+    s.audio = new Blob([small], { type: 'audio/mp4' }); s.audioName = (s.audioName || s.name).replace(/\.[^.]+$/, '') + '.m4a';
+    s.audioDirty = true; saveSong(s); if (song && song.id === s.id && !$('stage').classList.contains('show')) useSong(s);
+  }
   async function pushSong(s, rem) {
     let audioSha = s.sync && s.sync.audio;
+    if (s.audio && s.audio.size > SHRINK_AT) await shrinkAudio(s);
     if (s.audio && (!rem || !rem.audio || s.audioDirty || rem.audio.sha !== audioSha)) {
       status(`Uploading “${s.name}” (${(s.audio.size / 1048576).toFixed(1)} MB)…`, 'busy');
       const path = `songs/${s.id}/audio.${ext(s.audioName)}`;
       const old = rem && rem.audio && rem.audio.path === path ? rem.audio.sha : undefined;
       const r = await gh('/contents/' + path, { method: 'PUT', body: { message: `Audio: ${s.name}`, content: await b64(s.audio), sha: old } });
       audioSha = (await r.json()).content.sha;
+      // the song changed file type (e.g. WAV -> shrunk .m4a): remove the old copy online so devices fetch the new one
+      if (rem && rem.audio && rem.audio.path !== path) await gh('/contents/' + rem.audio.path, { method: 'DELETE', body: { message: 'Replace audio', sha: rem.audio.sha } });
     }
     const body = { id: s.id, name: s.name, lines: s.lines, audioName: s.audioName || '', updated: s.updated || Date.now() };
     const r = await gh(`/contents/songs/${s.id}/song.json`, { method: 'PUT',
