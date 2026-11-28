@@ -180,6 +180,8 @@ input[type=color].sw::-webkit-color-swatch-wrapper{padding:0}input[type=color].s
 #exitB{position:absolute;left:max(14px,var(--sal));top:calc(14px + var(--sat));z-index:3;min-height:44px;padding:0 16px 0 12px;border-radius:22px;
   display:flex;align-items:center;gap:6px;background:rgba(17,19,23,.9);font-size:16px;opacity:.6;transition:opacity .2s}
 #exitB:hover,#exitB:focus-visible{opacity:1}
+#exitB{color:var(--tally);font-size:19px;min-height:52px;padding:0 20px 0 14px;border-radius:26px;opacity:.85}#exitB svg{width:24px;height:24px}
+#dockTog{color:var(--tally);width:62px;height:62px}#dockTog svg{width:32px;height:32px}
 #gap{top:calc(var(--sat) + 72px)!important}
 #scrub{position:relative;height:28px;margin-bottom:8px;cursor:pointer;touch-action:none}
 #scrub .bar{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:#2a2e34}
@@ -208,20 +210,20 @@ body{font-family:"KSG Bold",var(--sys);font-synthesis:none}
 .ln button[data-act=ins],.ln button[data-act=del]{font-family:var(--sys);font-size:18px}
 /* KSG Color: the font's own red / black / white layers where the device draws colour fonts (html.colr, tested on start);
    elsewhere KSG Bold with the same three layers drawn by the app: black edge under the white, red ring around it */
-html.colr .ksgc,html.colr #stage.f-color .L{font-family:"KSG Color",var(--sys)}
+@font-palette-values --ksgO{font-family:"KSG Color";override-colors:0 #ff4d3d}
+html.colr .ksgc,html.colr #stage.f-color .L{font-family:"KSG Color",var(--sys);font-palette:--ksgO}
 html:not(.colr) .ksgc,html:not(.colr) #stage.f-color .L{font-family:"KSG Bold",var(--sys);letter-spacing:.125em;isolation:isolate}
 html:not(.colr) .ksgc{color:#fff;position:relative}
 /* the kit's recipe: red outer stroke, then a narrower black stroke, then the white letter on top (57 and 31 font units out) */
 html:not(.colr) .ksgc::before,html:not(.colr) .ksgc::after,html:not(.colr) #stage.f-color .L [data-t]::before,html:not(.colr) #stage.f-color .L [data-t]::after{
   content:attr(data-t);position:absolute;left:0;right:0;top:0;z-index:-1;white-space:nowrap;pointer-events:none;text-decoration:none}
-html:not(.colr) .ksgc::before,html:not(.colr) #stage.f-color .L [data-t]::before{color:#ff171f;-webkit-text-stroke:.114em #ff171f}
+html:not(.colr) .ksgc::before,html:not(.colr) #stage.f-color .L [data-t]::before{color:#ff4d3d;-webkit-text-stroke:.114em #ff4d3d}
 html:not(.colr) .ksgc::after,html:not(.colr) #stage.f-color .L [data-t]::after{color:#000;-webkit-text-stroke:.062em #000}
 html:not(.colr) #stage.f-color .L [data-t]{position:relative}
 html:not(.colr) #stage.f-color .L.lab{color:#fff}
 /* stage Font: Classic (system) / KSG / KSG Color */
 #stage.f-classic .L{font-family:var(--sys)}
-#stage.f-ksg .L{font-family:"KSG Bold",var(--sys);line-height:1.2}
-#stage.f-upright .L{font-family:"KSG Upright",var(--sys);line-height:1.2}
+#stage.f-ksg .L{font-family:"KSG Upright",var(--sys);line-height:1.2}      /* owner: the stage KSG is the upright cut */
 #stage.f-color .L{line-height:1.24}
 #stage.f-color .L.lab{letter-spacing:.06em}
 /* colour glyphs ignore text colour, so on KSG Color the lines around the sung one step back by fading instead */
@@ -230,9 +232,9 @@ html:not(.colr) #stage.f-color .L.lab{color:#fff}
 #stage.f-color .L.lab{color:var(--tally)}
 /* sung words on KSG Color: the white inside of the letter takes the highlight colour (font palette, set in setHl) */
 html.colr #stage.f-color .L .w.sung{font-palette:--ksgHl}
-html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w.sung{font-palette:normal}
+html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w.sung{font-palette:--ksgO}
 .fo[data-fo=classic]{font-family:var(--sys);font-weight:700}
-.fo[data-fo=ksg]{font-family:"KSG Bold",var(--sys)}.fo[data-fo=upright]{font-family:"KSG Upright",var(--sys)}
+.fo[data-fo=ksg]{font-family:"KSG Upright",var(--sys)}
 /* hand gestures: a small camera view top right so the artist can see their hand is in frame; the bar fills while a gesture is held */
 #gesBox{position:absolute;top:calc(14px + var(--sat));right:max(14px,var(--sar));z-index:3;display:none;align-items:flex-start;gap:10px;pointer-events:none}
 #stage.ges #gesBox{display:flex}
@@ -391,7 +393,7 @@ html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w
       <div class="grp"><span>Run-up</span><input type="range" id="pre" min="0" max="6" step="0.5" value="2"><span id="preV">2s</span></div>
       <div class="grp" role="group" aria-label="Line position"><span>Align</span><button class="al" data-al="left" aria-label="Lyrics on the left">Left</button><button class="al" data-al="center" aria-label="Lyrics centred">Center</button><button class="al" data-al="right" aria-label="Lyrics on the right">Right</button></div>
       <div class="grp" role="group" aria-label="Look"><span>Look</span><button class="mo" data-mo="scroll">Scroll</button><button class="mo" data-mo="fade">Fade</button><button class="mo" data-mo="focus">Focus</button><button id="capsB" aria-pressed="false">Caps</button></div>
-      <div class="grp" role="group" aria-label="Font"><span>Font</span><button class="fo" data-fo="classic">Classic</button><button class="fo" data-fo="ksg">KSG</button><button class="fo" data-fo="upright">Upright</button><button class="fo" data-fo="color"><span class="ksgc" data-t="KISS">KISS</span></button></div>
+      <div class="grp" role="group" aria-label="Font"><span>Font</span><button class="fo" data-fo="classic">Classic</button><button class="fo" data-fo="ksg">KSG</button><button class="fo" data-fo="color"><span class="ksgc" data-t="KISS">KISS</span></button></div>
       <div class="grp" role="group" aria-label="Highlight"><span>Highlight</span>
         <button class="sw" data-hl="#ff4d3d" style="background:#ff4d3d" aria-label="Red"></button>
         <button class="sw" data-hl="#ffd23f" style="background:#ffd23f" aria-label="Yellow"></button>
@@ -938,10 +940,12 @@ au.onended = () => { if (R.on && R.a != null && R.b != null) { jump(Math.max(0, 
 
 function jump(t, run) { clock.t = t; if (run && !clock.playing) startPlay(); }
 function lineStart(i) { return Math.max(0, song.lines[i].t - S.pre); }
-$('m5').onclick = () => jump(clock.t - 5);
-$('m10').onclick = () => jump(clock.t - 10);
+/* going back: with 3·2·1 on and the song running, it stops, moves back and counts in again; otherwise it just moves */
+function rewind(t, run) { if (S.countin && (clock.playing || counting)) { cancelCount(true); clock.pause(); clock.t = t; startPlay(); } else jump(t, run); }
+$('m5').onclick = () => rewind(clock.t - 5);
+$('m10').onclick = () => rewind(clock.t - 10);
 $('p5').onclick = () => jump(clock.t + 5);
-$('rline').onclick = () => { const c = shownIndex(clock.t); if (c >= 0) jump(lineStart(c), true); };
+$('rline').onclick = () => { const c = shownIndex(clock.t); if (c >= 0) rewind(lineStart(c), true); };
 $('nline').onclick = () => { const c = shownIndex(clock.t); const n = song.lines.findIndex((l, i) => i > c && !l.lab && l.t != null); if (n >= 0) jump(Math.max(0, song.lines[n].t - S.lead - 0.05)); };
 $('play').onclick = () => { if (performance.now() < swallow) return; if (counting) return cancelCount(); clock.playing ? clock.pause() : startPlay(); };
 $('rail').onclick = e => { const r = e.target.closest('.L'); if (!r || performance.now() < swallow) return; const i = +r.dataset.i, l = song.lines[i];
@@ -969,7 +973,7 @@ function setHl(c, ul) {
   if (ul !== undefined) { S.ul = !!ul; store.set('ul', S.ul); }
   const st = $('stage'); st.classList.toggle('hl-none', S.hl === 'none'); st.classList.toggle('hl-ul', S.ul);
   if (S.hl !== 'none') st.style.setProperty('--hl', S.hl);
-  $('ksgPal').textContent = S.hl === 'none' ? '' : `@font-palette-values --ksgHl{font-family:"KSG Color";override-colors:2 ${S.hl}}`;
+  $('ksgPal').textContent = S.hl === 'none' ? '' : `@font-palette-values --ksgHl{font-family:"KSG Color";override-colors:0 #ff4d3d,2 ${S.hl}}`;
   let matched = false;
   document.querySelectorAll('.sw[data-hl]').forEach(b => { const on = b.dataset.hl.toLowerCase() === S.hl.toLowerCase(); matched ||= on; b.classList.toggle('on', on); });
   $('hlPick').classList.toggle('on', !matched); if (!matched && S.hl !== 'none') $('hlPick').value = S.hl;
@@ -991,10 +995,12 @@ function setLook(k, v) {
 }
 document.querySelectorAll('.mo').forEach(b => b.onclick = () => setLook('motion', b.dataset.mo));
 $('capsB').onclick = () => setLook('caps', !S.caps);
-/* Font for the lyrics: Classic (the iPad's own) / KSG / Upright (KSG with its lean sheared back, tryout) / KISS (KSG Color) - remembered per device */
+/* Font for the lyrics: Classic (the iPad's own) / KSG (the upright cut) / KISS (KSG Color, orange edge) - remembered per device */
 function setFont(f) {
-  if (f !== undefined) { S.font = ['classic', 'ksg', 'upright', 'color'].includes(f) ? f : 'classic'; store.set('font', S.font); }
-  const st = $('stage'); ['classic', 'ksg', 'upright', 'color'].forEach(k => st.classList.toggle('f-' + k, S.font === k));
+  if (f === 'upright') f = 'ksg';                          // the old Upright choice is KSG now
+  if (S.font === 'upright') { S.font = 'ksg'; store.set('font', 'ksg'); }
+  if (f !== undefined) { S.font = ['classic', 'ksg', 'color'].includes(f) ? f : 'classic'; store.set('font', S.font); }
+  const st = $('stage'); ['classic', 'ksg', 'color'].forEach(k => st.classList.toggle('f-' + k, S.font === k));
   document.querySelectorAll('.fo').forEach(b => { const on = b.dataset.fo === S.font; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   if (typeof song !== 'undefined' && song && f !== undefined) buildRail();
   setLook();
@@ -1173,7 +1179,7 @@ document.addEventListener('keydown', e => {
   if (!$('stage').classList.contains('show') || e.target.closest('input,textarea')) return;
   const k = e.key; let used = true;
   if (k === ' ' || k === 'k') $('play').click();
-  else if (k === 'ArrowLeft') jump(clock.t - (e.shiftKey ? 10 : 5));
+  else if (k === 'ArrowLeft') rewind(clock.t - (e.shiftKey ? 10 : 5));
   else if (k === 'ArrowRight') jump(clock.t + 5);
   else if (k === 'ArrowUp' || k === 'PageUp') $('rline').click();
   else if (k === 'ArrowDown' || k === 'PageDown') $('nline').click();
