@@ -42,6 +42,10 @@ label.file.big{display:flex;justify-content:center;min-height:72px;font-size:19p
 #progBar.busy{width:30%!important;animation:busy 1.2s ease-in-out infinite alternate}
 @keyframes busy{from{transform:translateX(-10%)}to{transform:translateX(250%)}}
 @media (prefers-reduced-motion:reduce){#progBar.busy{animation:none;width:100%!important;opacity:.5}}
+.pill{min-height:36px;padding:0 12px;border-radius:18px;font-size:14px;color:var(--dim);max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:#59606a;vertical-align:1px}
+.pill[data-state=ok]::before{background:#4cc38a}.pill[data-state=busy]::before{background:#f5b83d}.pill[data-state=err]::before{background:var(--tally)}
+.pill[data-state=err]{color:var(--tally)}
 .pc{display:none}body.has-pc .pc{display:revert}
 #toast{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);z-index:30;background:#1b1e23;border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:calc(100% - 32px);display:none}
 .lt{width:100%;min-height:40px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;font-size:16px}
@@ -104,7 +108,7 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
 <div id="setup">
 <header class="top"><div class="top-in">
   <b class="brand">Lyric Prompter</b>
-  <div class="row"><button id="addSong">Add song</button><button class="go" id="perform">Go to stage</button></div>
+  <div class="row"><button id="syncPill" class="pill" data-state="off">Sync off</button><button id="addSong">Add song</button><button class="go" id="perform">Go to stage</button></div>
 </div></header>
 <main class="wrap">
   <p class="sub" id="intro">Add a song, check the lyrics, then hand the iPad to the artist.</p>
@@ -174,6 +178,32 @@ input[type=range]{accent-color:var(--tally);width:120px;height:44px}
       <button id="addEmpty">Start empty</button>
       <button id="addCancel">Cancel</button>
       <button class="go" id="addGo" hidden>Make lyrics</button>
+    </div>
+  </div>
+</div>
+
+<div id="syncSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="syncH">
+  <div class="sheet-in">
+    <h2 id="syncH">Sync your library</h2>
+    <p class="note" style="margin-top:0">Songs you add on one device show up on the others. Each device keeps its own copy, so everything still works offline.</p>
+    <label class="note" for="ghRepo" style="display:block;margin:14px 0 6px">Private songs repo</label>
+    <input type="text" id="ghRepo" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="note" for="ghKey" style="display:block;margin:12px 0 6px">Access key (stays on this device)</label>
+    <input type="password" id="ghKey" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <details style="margin-top:10px"><summary class="note" style="cursor:pointer;min-height:36px;display:flex;align-items:center">How to make an access key</summary>
+      <ol class="note" style="padding-left:20px">
+        <li>On github.com: your picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
+        <li>Name it "Lyric Prompter". Pick an expiry (up to a year).</li>
+        <li>Repository access: Only select repositories → lyric-prompter-songs.</li>
+        <li>Permissions → Repository permissions → Contents: Read and write.</li>
+        <li>Generate, copy the key, paste it here. Use the same key on the iPad.</li>
+      </ol></details>
+    <p class="status" id="syncMsg" style="margin:12px 0 0"></p>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button id="ghOff">Turn off sync</button>
+      <button id="ghNow">Sync now</button>
+      <button id="ghClose">Close</button>
+      <button class="go" id="ghGo">Connect</button>
     </div>
   </div>
 </div>
@@ -333,17 +363,17 @@ function useSong(s) {
   clock.base = 0; clock.run = false; setRate(S.rate);
   renderLib(); renderSong(); buildRail();
 }
-function touch() { if (!song) return; song.lines.forEach(fixLabel); saveSong(song); renderSong(); buildRail(); }
+function touch() { if (!song) return; song.lines.forEach(fixLabel); changed(song); renderSong(); buildRail(); }
 function fixLabel(l, i, arr) { if (!l.lab) return; const nx = arr.slice(i + 1).find(x => !x.lab && x.t != null); l.t = nx ? Math.max(0, nx.t - 0.05) : null; }
-function newSong(name, lines) { const s = { id: 's' + Date.now().toString(36), name, lines, audio: null, audioName: '' }; songs.push(s); saveSong(s); useSong(s); return s; }
+function newSong(name, lines) { const s = { id: 's' + Date.now().toString(36), name, lines, audio: null, audioName: '' }; songs.push(s); changed(s); useSong(s); return s; }
 
 $('lib').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) useSong(songs.find(s => s.id === b.dataset.id)); };
 let delArm = 0;
 $('delSong').onclick = () => { if (!song) return;
   if (Date.now() - delArm > 3000) { delArm = Date.now(); $('delSong').textContent = 'Tap again to remove'; setTimeout(() => $('delSong').textContent = 'Remove this song', 3000); return; }
   delArm = 0; $('delSong').textContent = 'Remove this song';
-  dropSong(song.id); songs = songs.filter(s => s !== song); song = null; songs.length ? useSong(songs[0]) : newSong('New song', []); };
-$('name').oninput = e => { song.name = e.target.value; saveSong(song); renderLib(); };
+  Sync.forget(song); dropSong(song.id); songs = songs.filter(s => s !== song); song = null; songs.length ? useSong(songs[0]) : newSong('New song', []); };
+$('name').oninput = e => { song.name = e.target.value; changed(song); renderLib(); };
 /* ---------- Add song: one file in; the PC makes the lyrics when it's there ---------- */
 let pcAI = false;                       // true when this page is served by the PC's prompter server
 const making = new Map();               // song id -> { pct, msg, err } while the PC works on it
@@ -381,7 +411,7 @@ $('addGo').onclick = () => {
   if (!picked) return;
   const lyr = $('addLyr').value;
   const s = { id: 's' + Date.now().toString(36), name: baseName(picked.name), lines: parseText(lyr), audio: picked, audioName: picked.name };
-  songs.push(s); saveSong(s); useSong(s);
+  songs.push(s); changed(s); useSong(s);
   if (!pcAI) { closeSheet(); return; }
   sheetSong = s.id; makeLyrics(s, lyr);
 };
@@ -415,7 +445,7 @@ async function makeLyrics(s, lyrics) {
       m.busy = j.stage === 'loading' || j.state === 'waiting';
       m.msg = j.stage === 'listening' ? `Listening to the vocals… ${Math.round((j.progress || 0) * 100)}%` : (j.message || '');
       if (j.state === 'done') {
-        const p = parseLrc(j.lrc); s.lines = p.lines; s.lines.forEach(fixLabel); saveSong(s);
+        const p = parseLrc(j.lrc); s.lines = p.lines; s.lines.forEach(fixLabel); changed(s);
         m.pct = 100; m.busy = false; m.done = true; m.msg = 'Done. ' + (j.summary || '');
         showWork(s); if (song && song.id === s.id) { renderSong(); buildRail(); }
         toast(`Lyrics ready for “${s.name}”. ${j.summary || ''}`);
@@ -451,7 +481,7 @@ async function importPack(f) {
   const s = { id: 's' + Date.now().toString(36), name: String(p.name || baseName(f.name)), audioName: String(p.audioName || ''), audio,
     lines: p.lines.map(l => ({ t: typeof l.t === 'number' ? l.t : null, text: String(l.text || ''), lab: !!l.lab,
       words: Array.isArray(l.words) ? l.words.map(w => ({ w: String(w.w), t: +w.t })) : null })) };
-  songs.push(s); saveSong(s); useSong(s); toast(`Added “${s.name}”.`);
+  songs.push(s); changed(s); useSong(s); toast(`Added “${s.name}”.`);
 }
 // same number of lines as before: each line keeps its time (only the words change)
 $('useTxt').onclick = () => { const nl = parseText($('txt').value); snap();
@@ -634,10 +664,152 @@ $('stage').classList.toggle('mirror', S.mirror); $('mir').classList.toggle('on',
 applyFs();
 (async () => {
   db = await idb(); songs = await loadAll();
-  if (!songs.length) { const p = parseLrc(SAMPLE); newSong(p.title, p.lines); return; }
+  if (!songs.length) { const p = parseLrc(SAMPLE); const sm = newSong(p.title, p.lines); sm.sample = true; saveSong(sm); Sync.start(); return; }
   songs.forEach(s => mem.set(s.id, s));
   useSong(songs.find(s => s.id === store.get('last')) || songs[0]);
+  Sync.start();
 })();
+
+/* ---------- Library sync through a private GitHub repo ----------
+   Each song is songs/<id>/song.json (+ songs/<id>/audio.<ext>). Newest edit wins, per song.
+   Deleting writes a small "deleted" song.json so other devices remove it too.
+   The access key stays on this device (localStorage) and only goes to api.github.com. */
+window.Sync = (() => {
+  const $ = id => document.getElementById(id);
+  const get = (k, d) => { try { const v = localStorage.getItem('lp.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const put = (k, v) => { try { v == null ? localStorage.removeItem('lp.' + k) : localStorage.setItem('lp.' + k, JSON.stringify(v)); } catch {} };
+  let cfg = get('gh', null), busy = false, again = false, timer = 0;
+  const status = (msg, state) => {
+    const p = $('syncPill'); p.textContent = msg; p.dataset.state = state || '';
+    $('syncMsg').textContent = msg;
+  };
+  async function gh(path, o = {}) {
+    const api = get('ghapi', null) || 'https://api.github.com';             // ghapi: only for testing against a local stand-in
+    const r = await fetch(api + '/repos/' + cfg.repo + path, { method: o.method || 'GET', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + cfg.token, Accept: o.accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      body: o.body ? JSON.stringify(o.body) : undefined });
+    if (!r.ok && !(o.ok404 && (r.status === 404 || r.status === 409))) {
+      let m = ''; try { m = (await r.json()).message || ''; } catch {}
+      throw new Error(r.status === 401 ? 'The access key was refused - it may have expired.' : `GitHub said ${r.status}${m ? ': ' + m : ''}`);
+    }
+    return r;
+  }
+  const b64 = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.onerror = rej; f.readAsDataURL(blob); });
+  const b64text = s => btoa(unescape(encodeURIComponent(s)));
+  const ext = n => ((n || '').split('.').pop() || 'audio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) || 'audio';
+  const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', opus: 'audio/ogg' };
+
+  async function listRemote() {
+    const r = await gh('/git/trees/HEAD?recursive=1', { ok404: true });
+    const map = new Map(); if (!r.ok) return map;
+    for (const e of (await r.json()).tree || []) {
+      const m = /^songs\/([A-Za-z0-9_-]+)\/(song\.json|audio\.[a-z0-9]+)$/.exec(e.path); if (!m) continue;
+      const x = map.get(m[1]) || {}; if (m[2] === 'song.json') x.json = e; else x.audio = e; map.set(m[1], x);
+    }
+    return map;
+  }
+  const readJson = async path => (await gh('/contents/' + path, { accept: 'application/vnd.github.raw' })).json();
+
+  async function pushSong(s, rem) {
+    let audioSha = s.sync && s.sync.audio;
+    if (s.audio && (!rem || !rem.audio || s.audioDirty || rem.audio.sha !== audioSha)) {
+      status(`Uploading “${s.name}” (${(s.audio.size / 1048576).toFixed(1)} MB)…`, 'busy');
+      const path = `songs/${s.id}/audio.${ext(s.audioName)}`;
+      const old = rem && rem.audio && rem.audio.path === path ? rem.audio.sha : undefined;
+      const r = await gh('/contents/' + path, { method: 'PUT', body: { message: `Audio: ${s.name}`, content: await b64(s.audio), sha: old } });
+      audioSha = (await r.json()).content.sha;
+    }
+    const body = { id: s.id, name: s.name, lines: s.lines, audioName: s.audioName || '', updated: s.updated || Date.now() };
+    const r = await gh(`/contents/songs/${s.id}/song.json`, { method: 'PUT',
+      body: { message: `Song: ${s.name}`, content: b64text(JSON.stringify(body)), sha: rem && rem.json ? rem.json.sha : undefined } });
+    s.sync = { json: (await r.json()).content.sha, audio: audioSha || null, at: body.updated }; s.audioDirty = false; saveSong(s);
+  }
+  async function pullSong(id, rem, R) {
+    let s = songs.find(x => x.id === id), isNew = !s;
+    if (!s) s = { id, name: '', lines: [], audio: null, audioName: '' };
+    s.name = String(R.name || 'Untitled'); s.lines = Array.isArray(R.lines) ? R.lines : []; s.audioName = String(R.audioName || ''); s.updated = R.updated;
+    if (rem.audio && (!s.sync || s.sync.audio !== rem.audio.sha || !s.audio)) {
+      status(`Downloading “${s.name}”…`, 'busy');
+      const blob = await (await gh('/contents/' + rem.audio.path, { accept: 'application/vnd.github.raw' })).blob();
+      s.audio = new Blob([blob], { type: MIME[ext(rem.audio.path)] || 'audio/mpeg' });
+    }
+    s.sync = { json: rem.json.sha, audio: rem.audio ? rem.audio.sha : null, at: R.updated };
+    if (isNew) songs.push(s);
+    saveSong(s);
+    if (song && song.id === s.id) useSong(s);
+  }
+  async function deleteRemote(id, rem) {
+    if (rem.audio) await gh('/contents/' + rem.audio.path, { method: 'DELETE', body: { message: 'Remove audio', sha: rem.audio.sha } });
+    await gh(`/contents/songs/${id}/song.json`, { method: 'PUT', body: { message: 'Removed song', sha: rem.json.sha,
+      content: b64text(JSON.stringify({ id, deleted: true, updated: Date.now() })) } });
+  }
+
+  async function run() {
+    if (!cfg || busy) { again = busy; return; }
+    if ($('stage').classList.contains('show')) { soon(15000); return; }      // never change songs mid-take
+    if (!navigator.onLine) { status('Offline - songs on this device', 'off'); return; }
+    busy = true; again = false; status('Syncing…', 'busy');
+    try {
+      const remote = await listRemote();
+      const gone = get('gone', []);                                          // removed here, not yet removed online
+      for (const id of gone) { const rem = remote.get(id); if (rem && rem.json) await deleteRemote(id, rem); }
+      put('gone', []);
+      for (const [id, rem] of remote) {
+        if (!rem.json || gone.includes(id)) continue;
+        const s = songs.find(x => x.id === id);
+        if (s && s.sync && s.sync.json === rem.json.sha) continue;            // unchanged online; local edits are pushed below
+        const R = await readJson(rem.json.path);
+        if (R.deleted) {
+          if (s && !(s.updated > R.updated)) { dropSong(id); songs = songs.filter(x => x !== s); if (song === s) { song = null; songs.length ? useSong(songs[0]) : null; } }
+          continue;
+        }
+        if (!s || !(s.updated > R.updated)) await pullSong(id, rem, R);
+      }
+      for (const s of songs.slice()) {
+        if (s.sample) continue;
+        const rem = remote.get(s.id);
+        if (!rem || !rem.json || !s.sync || s.updated > s.sync.at || s.audioDirty) await pushSong(s, rem);
+      }
+      renderLib(); if (song) renderSong();
+      status('Synced ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), 'ok');
+    } catch (e) { status('Sync problem: ' + (e.message || e), 'err'); }
+    busy = false; if (again) soon(500);
+  }
+  function soon(ms = 2500) { if (!cfg) return; clearTimeout(timer); timer = setTimeout(run, ms); }
+  function forget(s) { if (cfg && s && s.sync && !s.sample) { const g = get('gone', []); g.push(s.id); put('gone', g); soon(); } }
+  function paint() {
+    $('ghRepo').value = cfg ? cfg.repo : 'ShaduwuYuh/lyric-prompter-songs'; $('ghKey').value = '';
+    $('ghKey').placeholder = cfg ? 'Saved on this device (paste a new one to replace it)' : 'github_pat_…';
+    $('ghOff').hidden = !cfg; $('ghNow').hidden = !cfg;
+    if (!cfg) status('Sync off', 'off');
+  }
+  async function connect() {
+    const repo = $('ghRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+    const token = $('ghKey').value.trim() || (cfg && cfg.token);
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { status('Enter the repo (owner/name) and paste the access key.', 'err'); return; }
+    const prev = cfg; cfg = { repo, token }; status('Checking the key…', 'busy');
+    try {
+      const r = await gh('', {}); const j = await r.json();
+      if (!j.private) throw new Error('That repo is public - songs need a private one.');
+      if (j.permissions && j.permissions.push === false) throw new Error('This key can read but not write. Give it "Contents: Read and write".');
+      put('gh', cfg); paint(); run();
+    } catch (e) { cfg = prev; status('Couldn\'t connect: ' + (e.message || e), 'err'); }
+  }
+  function start() {
+    $('syncPill').onclick = () => { paint(); if (cfg) status($('syncPill').textContent, $('syncPill').dataset.state); $('syncSheet').hidden = false; };
+    $('ghClose').onclick = () => { $('syncSheet').hidden = true; };
+    $('syncSheet').onclick = e => { if (e.target === $('syncSheet')) $('syncSheet').hidden = true; };
+    $('ghGo').onclick = connect;
+    $('ghNow').onclick = () => run();
+    $('ghOff').onclick = () => { cfg = null; put('gh', null); paint(); status('Sync off - songs stay on this device', 'off'); };
+    addEventListener('online', () => soon(500));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(800); });
+    paint(); if (cfg) run();
+  }
+  return { start, soon, forget, run };
+})();
+/* every edit to a song goes through here: saved on the device, then synced */
+function changed(s) { s.updated = Date.now(); saveSong(s); window.Sync && Sync.soon(); }
 }
 </script>
 </body>
