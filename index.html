@@ -251,11 +251,15 @@ html.colr #stage.f-color.hl-none .L .w.sung,html.colr #stage.f-color.hl-ul .L .w
 #gesFlash[hidden]{display:none}
 @keyframes gesOut{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0}}
 /* Click me! - the circle game (owner): full-screen hand for 5 s */
-#gotem{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;animation:gotIn .25s ease-out}
+#gotem{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;animation:gotBg .2s ease-out}
+#gotem img{animation:gotPop .55s cubic-bezier(.2,1.6,.4,1) both}
+#gotem b{animation:gotPop .55s .12s cubic-bezier(.2,1.6,.4,1) both}
+#gotem.out{opacity:0;transition:opacity .7s ease-in}
 #gotem[hidden]{display:none}
 #gotem img{width:min(80vw,62vh);height:auto;user-select:none;-webkit-user-drag:none}
-#gotem b{color:var(--tally);font-size:clamp(40px,9vw,110px);letter-spacing:.04em;text-align:center}
-@keyframes gotIn{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
+#gotem b{color:var(--tally);font-size:clamp(40px,9vw,110px);letter-spacing:.04em;line-height:1;text-align:center}
+@keyframes gotBg{from{opacity:0}to{opacity:1}}
+@keyframes gotPop{0%{opacity:0;transform:scale(.3)}60%{opacity:1}100%{opacity:1;transform:none}}
 </style>
 <style id="ksgPal"></style>
 </head>
@@ -800,7 +804,9 @@ async function makeLyricsHere(s, lyrics) {
 }
 
 /* Click me! - shows the hand for 5 seconds */
-$('gotB').onclick = () => { const g = $('gotem'); g.hidden = false; clearTimeout(g._t); g._t = setTimeout(() => g.hidden = true, 5000); };
+$('gotB').onclick = () => { const g = $('gotem'); clearTimeout(g._t); clearTimeout(g._h);
+  g.classList.remove('out'); g.hidden = true; void g.offsetWidth; g.hidden = false;      // pops in (restarts if clicked again)
+  g._t = setTimeout(() => g.classList.add('out'), 4300); g._h = setTimeout(() => { g.hidden = true; g.classList.remove('out'); }, 5000); };
 
 /* ---------- Send to iPad: one file holding the song and its lyrics ---------- */
 const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
